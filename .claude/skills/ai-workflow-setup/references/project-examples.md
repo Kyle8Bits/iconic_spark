@@ -94,7 +94,7 @@ Profile: `assets/profiles/example-pilot.json`. Same host, agents, checks and del
 
 | Question | If yes |
 |---|---|
-| Should work be cards on a board, started by moving one to Todo? | `mode: pilot`, needs a UAT branch |
+| Should work be cards on a board, started by moving one to Todo? | `mode: pilot` |
 | Does a BA write requests on the wiki? | wiki watcher, filtered to the BA |
 | Do requests arrive in a project Slack channel? | Slack watcher; `request` kind only if the channel is dedicated |
 | Is there a UAT? | integration branch = `uat`, PROD by release PR on request |

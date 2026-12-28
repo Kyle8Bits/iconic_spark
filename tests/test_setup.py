@@ -80,11 +80,26 @@ class TestScaffold(Sandbox):
         self.assertNotIn("wiki", pilot)
         self.assertIn("AIWF_MODE=pilot", (self.home / ".config/ai-workflow/projects/example-pilot.creds").read_text())
 
+    def test_pilot_without_uat_or_test_db(self):
+        pr = json.loads((PROFILES / "example-pilot.json").read_text())
+        pr.update(slug="p", branches={"integration": "dev", "production": "dev"}, test_db=None, merge="person")
+        f = self.tmp / "p.json"
+        f.write_text(json.dumps(pr))
+        r = self.py("ai-workflow-setup", "scaffold_project.py", "--profile", f, "--workroot", self.tmp / "work", check=0)
+        wt = self.tmp / "work" / "widget-wt"
+        self.assertNotIn("docker run", r.stdout)
+        for script in (wt / "board", self.home / ".config/ai-workflow/jobs/p-plane-watch.sh"):
+            self.assertIn("--done-on acme/widget:dev", script.read_text())
+        flow = (wt / ".claude/skills/p-flow/SKILL.md").read_text()
+        for text in ("feature/<id> -> `dev` |", "Never merge", "Done --pr PR_URL"):
+            self.assertIn(text, flow)
+        for text in ("Release to production", "Test DB", "Squash-merge", "{{", "./board move <id> UAT"):
+            self.assertNotIn(text, flow)
+
     def test_profile_must_fit_its_mode(self):
         good = json.loads((PROFILES / "example-pilot.json").read_text())
         wiki = {"wiki": {"collection": "c"}}
-        for change in ({"mode": "x"}, {"mode": "sky-team"}, {"sources": wiki},
-                       {"branches": {"integration": "main", "production": "main"}}):
+        for change in ({"mode": "x"}, {"mode": "sky-team"}, {"sources": wiki}):
             with self.subTest(change=change):
                 f = self.tmp / "p.json"
                 f.write_text(json.dumps({**good, **change}))

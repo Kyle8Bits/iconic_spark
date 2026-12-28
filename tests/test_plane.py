@@ -185,6 +185,34 @@ class TestPlaneBoard(PlaneCase):
         self.board(*move, check=0)
         self.assertEqual(self.plane.where(1), "Done")
 
+    def test_board_without_uat(self):
+        self.start(columns=["Backlog", "Todo", "In Progress", "Done", "Cancelled"])
+        no_uat = ("--done-on", "acme/widget:dev")
+        self.board(*no_uat, "setup", "--apply", check=0)
+        self.assertNotIn("UAT", [s["name"] for s in self.plane.states])
+        pr_state = next(s["id"] for s in self.plane.states if s["name"] == "PR")
+        self.plane.add(1, "PR")
+        self.plane.items[1]["state_id"] = pr_state
+        bin_dir = self.tmp / "bin"
+        bin_dir.mkdir()
+        gh = bin_dir / "gh"
+        path = {"PATH": f"{bin_dir}:{self.env['PATH']}"}
+        url = "https://github.com/acme/widget/pull/7"
+
+        def done(pr=url, **answer):
+            data = {"state": "MERGED", "baseRefName": "dev", "headRefName": "feature/wid-1-x", "title": "t", **answer}
+            gh.write_text(f"#!/bin/sh\ncat <<'X'\n{json.dumps(data)}\nX\n")
+            gh.chmod(0o755)
+            return self.board(*no_uat, "move", "WID-1", "Done", "--pr", pr, env=path).returncode
+
+        self.assertEqual(self.board(*no_uat, "move", "WID-1", "Done", env=path).returncode, 3)
+        self.assertEqual(self.board(*no_uat, "move", "WID-1", "UAT", env=path).returncode, 1)
+        self.assertEqual(done(pr="https://github.com/other/widget/pull/7"), 3)
+        for wrong in ({"state": "OPEN"}, {"baseRefName": "stg"}, {"headRefName": "feature/wid-12-x"}):
+            self.assertEqual(done(**wrong), 3, wrong)
+        self.assertEqual(done(), 0)
+        self.assertEqual(self.plane.where(1), "Done")
+
     def test_errors_and_token(self):
         self.start()
         self.plane.throttle = 1
@@ -258,12 +286,12 @@ class TestPlaneWatch(PlaneCase):
         self.pane()
         self.plane.add(1)
         self.watch()
-        self.assertIn("giao lại", self.watch("--retry-after", "0").stdout)
+        self.assertIn("handed over again", self.watch("--retry-after", "0").stdout)
         self.assertEqual(self.typed("[plane-watch] WID-1"), 2)
 
     def test_pane_not_ready_warns_once_and_keeps_the_card(self):
         self.plane.add(1)
-        self.assertIn("không giao được", self.watch().stdout)
+        self.assertIn("cannot hand over", self.watch().stdout)
         self.assertEqual(self.watch().stdout, "")
         self.assertFalse(self.inbox.exists())
         self.pane()
@@ -281,7 +309,7 @@ class TestPlaneWatch(PlaneCase):
         self.watch()
         text = (self.inbox / "plane-WID-1.md").read_text()
         self.assertIn("Lấy giá mới", text)
-        self.assertIn("quay lại từ Escalation", text)
+        self.assertIn("came back from Escalation", text)
 
     def test_sent_back_between_two_runs(self):
         self.pane()
@@ -300,7 +328,7 @@ class TestPlaneWatch(PlaneCase):
         self.plane.put(1, "Cancel")
         del self.plane.items[2]
         self.plane.put(4, "Done")
-        self.assertIn("không giao được", self.watch().stdout)
+        self.assertIn("cannot hand over", self.watch().stdout)
         self.pane()
         self.watch()
         self.assertEqual(self.typed("[plane-watch] WID-1"), 1, "kept until the pane was ready")

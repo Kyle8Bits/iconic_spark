@@ -6,8 +6,8 @@ the person in Vietnamese, briefly.
 
 The person starts you with a prompt like:
 
-> Setup AI workflow cho project **<tên>** (repo **<org/repo>**), mode **<sky-team: wiki, Slack / pilot: Plane>**.
-> Làm theo `docs/AI-SETUP.md` trong repo Kyle8Bits/iconic_spark.
+> Set up the AI workflow for project **<name>** (repo **<org/repo>**), mode **<sky-team: wiki, Slack / pilot: Plane>**.
+> Follow `docs/AI-SETUP.md` in the repo Kyle8Bits/iconic_spark.
 
 ## 0. Get the kit
 

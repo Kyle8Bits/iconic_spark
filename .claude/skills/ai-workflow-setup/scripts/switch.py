@@ -84,7 +84,7 @@ def swap_flow(skill, old, new, old_mode, new_mode):
 
 def switch_mode(a, pr, creds, now):
     new_pr, old_pr = {**pr, "mode": a.mode}, {**pr, "mode": now}
-    sp.check_mode(new_pr)  # exits when the profile lacks the source or the UAT branch
+    sp.check_mode(new_pr)  # exits when the profile lacks the source
     workroot = os.path.expanduser(a.workroot or pr.get("workroot", "~/work"))
     old, new = sp.context(old_pr, workroot), sp.context(new_pr, workroot)
     new["flow"] = sp.flow_text(new_pr, new)
@@ -127,7 +127,7 @@ def switch_mode(a, pr, creds, now):
     prof.write_text(raw, encoding="utf-8")
     put(creds, "AIWF_MODE", a.mode)  # last: this line is what turns the watchers over
     print(f"mode: {now} -> {a.mode}")
-    print(f"Tell the orchestrator (tmux {pr['slug']}): \"Đã chuyển sang mode {a.mode}, đọc lại skill {pr['slug']}-flow.\"")
+    print(f"Tell the orchestrator (tmux {pr['slug']}): \"The mode is now {a.mode}; read the skill {pr['slug']}-flow again.\"")
     return 0
 
 

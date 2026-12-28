@@ -13,10 +13,10 @@ Read the repo's own `CLAUDE.md` before touching code. Project rules for every ag
 | What | Value |
 |---|---|
 | Mode | {{mode}} |
-| Branches | feature/<id> -> `{{integration}}` -> `{{production}}` |
+| Branches | feature/<id> -> {{branch_path}} |
 | Sources | {{sources}} |
-| Test DB | docker `{{db_container}}` ({{db_image}}) on port {{db_port}} |
-| CI checks | {{ci_checks}} |
+{{#db}}| Test DB | docker `{{db_container}}` ({{db_image}}) on port {{db_port}} |
+{{/db}}| CI checks | {{ci_checks}} |
 | Deploy | {{deploy_platform}} |
 | Integration env | {{deploy_uat}} |
 | Production | {{deploy_prod}} |

@@ -6,7 +6,7 @@
 
 Each run:
   1. a card an agent already had that a person cancelled, pulled back to Backlog or deleted
-     -> tells the orchestrator to stop (and revert, if it was on UAT)
+     -> tells the orchestrator to stop (and revert, if it was merged)
   2. every card in Todo -> In Queue
   3. nothing In Progress or PR -> writes the top card of In Queue (priority, then oldest) with its
      comments to --inbox and types one prompt into the pane. The orchestrator moves the card on.
@@ -31,10 +31,10 @@ import tmux_prompt  # noqa: E402
 LIVE = ["Todo", "In Queue", "In Progress", "PR", "UAT", "Escalation"]
 WORKED = ["In Progress", "PR", "UAT", "Escalation"]  # an agent has touched the card
 RANK = {"urgent": 0, "high": 1, "medium": 2, "low": 3}
-TAKE = ("[plane-watch] {key}: {title}. Chi tiết: {file}. Chạy theo project flow skill, việc đầu tiên là chuyển card "
-        "sang In Progress. Nếu card không còn ở In Queue hoặc đang làm rồi thì bỏ qua tin này.")
-STOP = ("[plane-watch] {key}: {title} đã bị {what} (trước đó ở {column}). Dừng agent và việc đang làm cho card này; "
-        "nếu đã merge vào nhánh UAT thì revert theo project flow skill, rồi báo lại.")
+TAKE = ("[plane-watch] {key}: {title}. Details: {file}. Follow the project flow skill; the first step is to move the "
+        "card to In Progress. If it has left In Queue or you are already on it, ignore this message.")
+STOP = ("[plane-watch] {key}: {title} was {what} (it was in {column}). Stop its agent and all work on it; if it was "
+        "already merged, revert it as the project flow skill says, then report.")
 
 
 def clean(text):
@@ -58,7 +58,7 @@ class Watch:
             return True
         code, reason = tmux_prompt.pane_state(self.a.pane)
         if code and self.state.get("warned") != reason:
-            print(f"Plane watcher không giao được việc: {reason}. Card vẫn chờ trên board, sẽ thử lại.")
+            print(f"Plane watcher cannot hand over work: {reason}. Cards wait on the board; it will try again.")
         self.state["warned"] = reason if code else None
         return code == 0
 
@@ -74,7 +74,7 @@ class Watch:
                 if e.status != 404:
                     raise
                 now = None
-            what = {None: "xoá", "Cancel": "Cancel", "Backlog": "kéo về Backlog"}.get(now)
+            what = {None: "deleted", "Cancel": "cancelled", "Backlog": "moved back to Backlog"}.get(now)
             if what and (old["column"] in WORKED or cid == handed):
                 due.append((cid, STOP.format(key=old["key"], title=clean(old["title"]), what=what, column=old["column"])))
             else:
@@ -89,11 +89,11 @@ class Watch:
 
     def run(self):
         cols = self.b.columns()
-        missing = [c for c in pb.COLUMNS if c not in cols]
+        missing = [c for c in self.b.names if c not in cols]
         if missing:
             raise pb.PlaneError(f"board {self.b.ws}/{self.b.key} has no column {', '.join(missing)} (plane_board.py setup)")
         self.columns = {v: k for k, v in cols.items()}
-        items = {x["id"]: x for x in self.b.cards([cols[c] for c in LIVE])}
+        items = {x["id"]: x for x in self.b.cards([cols[c] for c in LIVE if c in cols])}
         stopped = self.pulled(items)
 
         for cid, x in items.items():
@@ -133,7 +133,7 @@ class Watch:
         text = self.b.render({"id": x["id"]}, "In Queue")
         came = self.cards[x["id"]]["from"]
         if came:
-            text += f"\n## Lưu ý\nCard này quay lại từ {came}: đọc comment mới nhất và kiểm tra branch/PR cũ trước khi làm.\n"
+            text += f"\n## Note\nThis card came back from {came}: read the newest comment and check the old branch/PR before starting.\n"
         f = Path(os.path.expanduser(self.a.inbox or ".")) / f"plane-{x['identifier']}.md"
         if not self.a.dry_run:
             f.parent.mkdir(parents=True, exist_ok=True)
@@ -141,13 +141,14 @@ class Watch:
         self.deliver(TAKE.format(key=x["identifier"], title=clean(x["name"]), file=f))
         self.state["handed"] = {"id": x["id"], "at": time.time()}
         if again:
-            print(f"{x['identifier']} vẫn ở In Queue sau {self.a.retry_after} phút, đã giao lại cho {self.a.pane}.")
+            print(f"{x['identifier']} is still In Queue after {self.a.retry_after:g} minutes; handed over again to {self.a.pane}.")
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--workspace", required=True)
     ap.add_argument("--project", required=True, help="project identifier, the WID in WID-12")
+    ap.add_argument("--done-on", metavar="ORG/REPO:BRANCH", help="project without a UAT column; see plane_board.py")
     ap.add_argument("--pane")
     ap.add_argument("--inbox")
     ap.add_argument("--state")
@@ -158,7 +159,7 @@ def main(argv=None):
     if not a.dry_run and not (a.pane and a.inbox):
         ap.error("give --pane and --inbox, or --dry-run")
     try:
-        board = pb.Board(a.workspace, a.project, pb.find_token(a.creds))
+        board = pb.Board(a.workspace, a.project, pb.find_token(a.creds), a.done_on)
         path = Path(os.path.expanduser(
             a.state or f"~/.config/ai-workflow/state/plane-{board.ws}-{board.key}.json"))
         state = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}

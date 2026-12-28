@@ -12,6 +12,8 @@
 move follows the workflow and refuses the rest: only people put cards in Backlog, Todo or Cancel;
 Escalation needs a comment with the question; Done needs --approval <id>, an approved record in
 <workdir>/approvals/ whose text names the card.
+A project without UAT adds --done-on <org/repo>:<branch>: the board has no UAT column, and Done means
+merged into that branch. Done then needs --pr <url> of a merged pull request that names the card.
 
 Token: PLANE_API_TOKEN from the environment, the credentials file (--creds) or the macOS keychain
 item plane-api-token. It is never printed. PLANE_API_URL overrides https://api.plane.so.
@@ -39,10 +41,10 @@ COLUMNS = {
     "Todo": ("unstarted", "#64748B", "Approved by a person; an agent may start"),
     "In Queue": ("unstarted", "#0891B2", "Picked up by the watcher, waiting its turn"),
     "In Progress": ("started", "#2563EB", "An agent is working on it"),
-    "PR": ("started", "#7C3AED", "Pull request into uat; CI and review"),
-    "UAT": ("started", "#D97706", "Merged into uat and deployed there"),
+    "PR": ("started", "#7C3AED", "Pull request open; CI and review"),
+    "UAT": ("started", "#D97706", "Merged and deployed on UAT"),
     "Escalation": ("started", "#DC2626", "Needs an answer from a person; the question is in a comment"),
-    "Done": ("completed", "#16A34A", "On PROD"),
+    "Done": ("completed", "#16A34A", "Released"),
     "Cancel": ("cancelled", "#6B7280", "Dropped by a person"),
 }
 ALIASES = {"cancelled": "Cancel", "canceled": "Cancel"}  # Plane's own default column
@@ -140,7 +142,11 @@ def to_text(markup):
 
 
 class Board:
-    def __init__(self, workspace, project, token):
+    def __init__(self, workspace, project, token, done_on=None):
+        if done_on and not re.fullmatch(r"[\w.-]+/[\w.-]+:[\w./-]+", done_on):
+            raise PlaneError("--done-on looks like org/repo:branch")
+        self.done_on = done_on
+        self.names = [c for c in COLUMNS if c != "UAT" or not done_on]
         if not re.fullmatch(r"[\w-]+", workspace) or not re.fullmatch(r"\w+", project):
             raise PlaneError("--workspace is the slug from app.plane.so/<slug>/, --project the WID in WID-12")
         self.ws, self.key, self.token = workspace, project.upper(), token
@@ -195,7 +201,7 @@ class Board:
         out = {}
         for s in self.states():
             name = canonical(s["name"])
-            if name and (name not in out or s["name"].lower() == name.lower()):
+            if name in self.names and (name not in out or s["name"].lower() == name.lower()):
                 out[name] = s["id"]
         return out
 
@@ -250,7 +256,7 @@ def cmd_setup(b, a):
     seq = {}
     for s in (b.states() if pid else []):
         seq.setdefault(canonical(s["name"]) or s["name"], s.get("sequence") or 0)
-    order, prev = list(COLUMNS), 0
+    order, prev = b.names, 0
     for i, name in enumerate(order):
         if name in seq:
             prev = seq[name]
@@ -273,7 +279,8 @@ def cmd_setup(b, a):
 
 
 def cmd_check(b, a):
-    missing = [c for c in COLUMNS if c not in b.columns()]
+    cols = b.columns()
+    missing = [c for c in b.names if c not in cols]
     labels = missing_labels(b)
     print(f"project {b.ws}/{b.key}: ok")
     print("columns " + ("ok" if not missing else "MISSING " + ", ".join(missing)))
@@ -308,13 +315,42 @@ def cmd_show(b, a):
     return 0
 
 
-def refusal(a, card, now, to):
+def names_card(key, text):
+    return re.search(rf"(?<![\w-]){re.escape(key)}(?![\w-])", text or "", re.I)
+
+
+def not_merged(b, a, card):
+    """Why --pr does not prove that the card is merged, or None."""
+    repo, branch = b.done_on.split(":", 1)
+    if not re.fullmatch(rf"https://github\.com/{re.escape(repo)}/pull/\d+", a.pr or "", re.I):
+        return f"Done means merged into {branch}: give --pr https://github.com/{repo}/pull/<number>"
+    try:
+        r = subprocess.run(["gh", "pr", "view", a.pr, "--json", "state,baseRefName,headRefName,title"],
+                           capture_output=True, text=True, timeout=60)
+        pr = json.loads(r.stdout) if r.returncode == 0 else None
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        pr = None
+    if not pr:
+        return f"cannot read {a.pr} with gh"
+    if pr["state"] != "MERGED" or pr["baseRefName"] != branch:
+        return f"{a.pr} is {pr['state']} into {pr['baseRefName']}, not merged into {branch}"
+    if not (names_card(card["identifier"], pr["title"]) or names_card(card["identifier"], re.sub(r"(?<=\d)-.*", "", pr["headRefName"]))):
+        return f"{a.pr} does not name {card['identifier']} in its title or branch"
+    return None
+
+
+def refusal(b, a, card, now, to):
     """Why this move is not allowed, or None."""
-    if to not in MOVES.get(now, []):
-        allowed = ", ".join(MOVES.get(now, [])) or "nothing: a person moves it"
+    moves = MOVES.get(now, [])
+    if b.done_on:
+        moves = ["Done" if m == "UAT" else m for m in moves]
+    if to not in moves:
+        allowed = ", ".join(moves) or "nothing: a person moves it"
         return f"{card['identifier']} is in {now}; from there you may move it to: {allowed}"
     if to == "Escalation" and not a.comment:
         return "Escalation needs --comment with the question for the person"
+    if to == "Done" and b.done_on:
+        return not_merged(b, a, card)
     if to == "Done":
         if not a.approval or not re.fullmatch(r"[\w.-]+", a.approval):
             return "Done means on PROD: give --approval <id> of the approved release"
@@ -325,7 +361,7 @@ def refusal(a, card, now, to):
             return f"no approval record {f}"
         if rec.get("status") != "approved":
             return f"approval {a.approval} is {rec.get('status')}, not approved"
-        if not re.search(rf"(?<![\w-]){re.escape(card['identifier'])}(?![\w-])", rec.get("what", "")):
+        if not names_card(card["identifier"], rec.get("what")):
             return f"approval {a.approval} does not name {card['identifier']}; ask again with the full list of cards"
     return None
 
@@ -338,7 +374,7 @@ def cmd_move(b, a):
     if now == to:
         print(f"{card['identifier']} is already in {to}")
         return 0
-    why = refusal(a, card, now, to)
+    why = refusal(b, a, card, now, to)
     if why:
         print(f"refused: {why}", file=sys.stderr)
         return 3
@@ -361,6 +397,7 @@ def main(argv=None):
     ap.add_argument("--workspace", required=True, help="slug from app.plane.so/<slug>/")
     ap.add_argument("--project", required=True, help="project identifier, the WID in WID-12")
     ap.add_argument("--creds", default=DEFAULT_CREDS)
+    ap.add_argument("--done-on", metavar="ORG/REPO:BRANCH", help="project without UAT: Done = merged into this branch")
     ap.add_argument("--workdir", default=".", help="project work dir, where approvals/ is")
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("setup")
@@ -379,6 +416,7 @@ def main(argv=None):
     p.add_argument("column")
     p.add_argument("--comment")
     p.add_argument("--approval", help="id of the approved release (for Done)")
+    p.add_argument("--pr", help="url of the merged pull request (for Done with --done-on)")
     p.set_defaults(fn=cmd_move)
     p = sub.add_parser("comment")
     p.add_argument("card")
@@ -389,7 +427,7 @@ def main(argv=None):
     if ref and not re.fullmatch(rf"{re.escape(a.project)}-\d+", ref, re.I):
         ap.error(f"card must look like {a.project.upper()}-12")
     try:
-        return a.fn(Board(a.workspace, a.project, find_token(a.creds)), a)
+        return a.fn(Board(a.workspace, a.project, find_token(a.creds), a.done_on), a)
     except PlaneError as e:
         print(e, file=sys.stderr)
         return 1
