@@ -76,6 +76,10 @@ def has_uat(pr):
     return pr["branches"]["integration"] != pr["branches"]["production"]
 
 
+def named_checks(pr):
+    return [c for c in pr.get("ci_checks") or [] if not c.startswith("<")]
+
+
 def plane_args(pr):
     p = pr["sources"]["plane"]
     done_on = "" if has_uat(pr) else " --done-on " + shlex.quote(f"{pr['repo']}:{pr['branches']['integration']}")
@@ -260,6 +264,14 @@ def main(argv=None):
         files.append((wt / "board", "#!/usr/bin/env bash\n# Read and move this project's Plane cards (./board --help)\n"
                       f"exec python3 {SKILLS_ROOT}/request-watcher/scripts/plane_board.py {plane_args(pr)} "
                       f"--creds \"{ctx['creds']}\" --workdir {wt} \"$@\"\n", 0o755))
+    na = f"{SKILLS_ROOT}/notify-approve/scripts"
+    files.append((wt / "tell", "#!/usr/bin/env bash\n# Send the person a short message: ./tell [--level alert] \"WID-12: ...\"\n"
+                  f"exec python3 {na}/notify.py --to auto --project {shlex.quote(ctx['display'])} --creds \"{ctx['creds']}\" \"$@\"\n", 0o755))
+    if mode == "pilot" and ctx["person_merges"]:
+        checks = "".join(f" --checks {shlex.quote(c)}" for c in named_checks(pr))
+        files.append((wt / "ask-merge", "#!/usr/bin/env bash\n# Ask the person to merge a green PR: ./ask-merge WID-12 <PR url>\n"
+                      f"exec python3 {na}/merge_button.py --repo {shlex.quote(pr['repo'])} --base {shlex.quote(ctx['integration'])}{checks} "
+                      f"--project {shlex.quote(ctx['display'])} --creds \"{ctx['creds']}\" --workdir {wt} \"$@\"\n", 0o755))
     dirs = [wt / "inbox", wt / "approvals"]
     creds_file = creds_path(pr)
     hermes = jobs_dir(a.hermes_dir)

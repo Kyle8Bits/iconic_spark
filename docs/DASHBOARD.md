@@ -66,6 +66,27 @@ Host mini
 
 How cards move, and the other mode: [`MODES.md`](MODES.md).
 
+## 4. Optional: messages and a Merge button on Telegram
+
+Once per Mac account, for all repos:
+
+1. In Telegram, send `/newbot` to @BotFather and copy the token. Open your new bot, press **Start** and send it any message.
+2. On the remote Mac, in a terminal, one line at a time (the token is not shown; do not paste it into a chat):
+
+```bash
+cd ~/.config/ai-workflow && touch credentials && chmod 600 credentials
+read -s "T?Token: "
+echo "TELEGRAM_BOT_TOKEN=$T" >> credentials
+echo "url = https://api.telegram.org/bot$T/getUpdates?allowed_updates=%5B%22message%22%5D" | curl -s -K - | grep -o '"chat":{"id":[-0-9]*'
+echo "TELEGRAM_CHAT_ID=<that number>" >> credentials; unset T
+```
+
+You get a message when Claude has a question, when a PR is green and when a card is Done. The PR message has a **Merge**
+button if you chose to merge yourself. It works while the page runs, for that commit only, and never for a branch called main,
+master, prod, production, release or live: those you merge on GitHub. Whoever holds your unlocked phone can press it.
+
+Use your own bot. Two pages cannot listen to the same one.
+
 ## Every day
 
 | To | Run on the remote Mac |

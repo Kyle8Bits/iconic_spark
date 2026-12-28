@@ -48,6 +48,24 @@ scripts/check_approvals.py --workdir ~/work/widget-wt --approver U0456 --pane ex
 Text replies to the DM are not read (that needs extra scopes); corrections go by Telegram or
 the channel, where the watcher picks them up.
 
+## Merge from the phone
+
+For a pilot project with `"merge": "person"` the scaffold writes `./ask-merge` in the work dir:
+
+```bash
+./ask-merge WID-12 https://github.com/<org>/<repo>/pull/9
+```
+
+It checks the PR (open, right branch, names the card, `ci_checks` of the profile green, no conflict), sends it to Telegram
+with **Merge** and **Chưa** (not yet) and records `<workdir>/merges/WID-12.json`. The control page (`docs/DASHBOARD.md`)
+must be running: it takes the tap, checks everything again, merges that exact commit and types
+`[merge] WID-12 MERGED | NOT YET | BLOCKED: why` into the session. A merge on GitHub is noticed too.
+
+- Only the person's own Telegram account counts. For a group chat set `TELEGRAM_APPROVER_ID` (a user id) next to the token.
+- No button, only the link: a branch called main, master, prod, production, release or live; Hermes owns the bot.
+- `"merge_method": "merge"` in the profile makes a merge commit; the default is `squash`.
+- One program at a time may read a bot. Two people need two bots.
+
 ## Testing without real services
 
 `AIWF_SLACK_API`, `AIWF_TELEGRAM_API` (base URLs) and `AIWF_NO_HERMES=1` point the scripts at a

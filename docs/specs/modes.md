@@ -98,6 +98,15 @@ release approval is needed. The orchestrator does not touch other environment br
 **Who merges:** with `"merge": "person"` in the profile the orchestrator stops at a green PR and waits. Without it, the
 orchestrator merges when CI is green. This is a rule in the flow skill, not a technical lock.
 
+**Merge button.** `./ask-merge <card> <pr>` sends the green PR to Telegram; the control page merges when the person taps.
+
+- A tap counts only from `TELEGRAM_APPROVER_ID`, or without it from the person of the private chat `TELEGRAM_CHAT_ID`.
+- It merges only the commit the message was about, into the integration branch of the profile, with `ci_checks` green at that
+  moment. New commits, a red check or another target branch: no merge, and the orchestrator is told why.
+- Never a button for main, master, prod, production, release or live.
+- GitHub not reachable: nothing changes and the button stays. Session off or showing a menu: the answer waits for it.
+- Works while the control page runs, also when **Pick up cards** is off.
+
 ## 7. Verification
 
 | Requirement | Test |
@@ -106,4 +115,4 @@ orchestrator merges when CI is green. This is a rule in the flow skill, not a te
 | There and back keeps hand edits, only one source runs | `test_mode_there_and_back_keeps_edits` |
 | Not ready changes nothing | `test_not_ready_changes_nothing` |
 | The scaffold does not override the running mode | `test_scaffold_refuses_a_hand_edited_mode` |
-| Section 6 | `test_plane.py` |
+| Section 6 | `test_plane.py`; Merge button: `test_merge_button.py` |

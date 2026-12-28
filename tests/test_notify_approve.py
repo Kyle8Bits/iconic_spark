@@ -43,6 +43,19 @@ class TestNotify(NotifyCase):
         self.assertIn("sendMessage", self.api.methods())
         self.assertNotIn("test-bot-token", r.stdout + r.stderr)
 
+    def test_auto_uses_what_is_set_up(self):
+        for k in ("SLACK_NOTIFY_CHANNEL", "SLACK_BOT_TOKEN"):
+            del self.env[k]
+        self.py("notify-approve", "notify.py", "--to", "auto", "xong", check=0)
+        self.assertEqual(self.api.methods(), ["sendMessage"])
+        del self.env["TELEGRAM_BOT_TOKEN"]
+        self.assertIn("neither", self.py("notify-approve", "notify.py", "--to", "auto", "xong", check=1).stderr)
+
+    def test_an_error_does_not_show_the_token(self):
+        self.env["AIWF_TELEGRAM_API"] = "http://127.0.0.1:1"
+        r = self.py("notify-approve", "notify.py", "--to", "telegram", "xin chào", check=1)
+        self.assertNotIn("123:test", r.stdout + r.stderr)
+
     def test_stdin_message(self):
         p = subprocess.run([PY, str(script("notify-approve", "notify.py")), "--to", "slack"], input="từ stdin",
                            env=self.env, capture_output=True, text=True)
