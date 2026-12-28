@@ -12,6 +12,7 @@
 - Standard library only; it calls no model.
 - "Pick up cards" runs the project's watcher every 2 minutes while this program runs. It is off
   each time the program starts, so nothing begins to work (and use tokens) by surprise.
+- While a pull request waits for the person, it listens for the Merge button on Telegram (merge_button.py).
 - Closing this program stops nothing else: tmux sessions and agents go on.
 """
 import argparse
@@ -36,7 +37,8 @@ from pathlib import Path
 KIT = Path(__file__).resolve().parent.parent
 SKILLS = KIT / ".claude" / "skills"
 SETUP = SKILLS / "ai-workflow-setup" / "scripts"
-sys.path[:0] = [str(SETUP), str(SKILLS / "request-watcher" / "scripts")]
+sys.path[:0] = [str(SETUP), str(SKILLS / "request-watcher" / "scripts"), str(SKILLS / "notify-approve" / "scripts")]
+import merge_button  # noqa: E402
 import plane_board as pb  # noqa: E402
 import scaffold_project as sp  # noqa: E402
 import switch  # noqa: E402
@@ -404,6 +406,35 @@ class Control:
                 self.note(slug, out or f"{job.name} failed ({code})")
         self.last_watch[slug] = time.strftime("%H:%M:%S")
         return bool(jobs)
+
+    # --- the Merge button on Telegram ---
+    def merge_projects(self):
+        out = {}
+        for slug, wd in projects().items():
+            pr = profile(slug)
+            if pr.get("merge") == "person" and pr.get("repo") and pr.get("branches"):
+                out[slug] = {"dir": wd, "repo": pr["repo"], "base": pr["branches"]["integration"], "checks": sp.named_checks(pr),
+                             "method": pr.get("merge_method", "squash"), "creds": f"{sp.CONFIG}/projects/{slug}.creds:{sp.CONFIG}/credentials"}
+        return out
+
+    def tell(self, slug, text):
+        """Type a prompt into the project's session, unless it is off or a menu would take the keys."""
+        pane = f"{slug}:0.0"
+        if session_state(slug) != "running" or activity(tmux("capture-pane", "-p", "-t", pane).stdout) == "asking" or tmux_prompt.pane_state(pane)[0]:
+            return False
+        tmux_prompt.send(pane, text)
+        return True
+
+    def loop_merges(self):
+        merges = merge_button.Merges(self.merge_projects, self.tell, self.note)
+        while True:
+            try:
+                busy = merges.step()
+            except Exception as e:  # keep listening whatever one record or answer looks like
+                self.note("", f"the Merge button had a problem: {type(e).__name__}")
+                busy = False
+            if not busy:
+                time.sleep(3)
 
     # --- actions ---
     def act(self, name, body):
@@ -853,6 +884,7 @@ def main(argv=None):
     except OSError as e:
         sys.exit(f"port {a.port}: {e.strerror}. Already running? See --link, or use --port")
     threading.Thread(target=control.loop, daemon=True).start()
+    threading.Thread(target=control.loop_merges, daemon=True).start()
     link_file.parent.mkdir(parents=True, exist_ok=True)
     link_file.unlink(missing_ok=True)
     with os.fdopen(os.open(link_file, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as f:

@@ -7,18 +7,21 @@ import socket
 import subprocess
 import sys
 import threading
+import time
 import unittest
 import urllib.error
 import urllib.request
 from unittest import mock
 
-from helpers import HAS_TMUX, PY, REPO
+from helpers import HAS_TMUX, PY, REPO, FakeAPI
 from test_plane import TOKEN, PlaneCase
 
 GH = """#!/bin/sh
 case "$1 $2" in
   "repo view") echo WRITE ;;
   "repo clone") mkdir -p "$4" && cd "$4" && git init -q && git remote add origin "https://github.com/$3.git" ;;
+  "pr view") cat "$HOME/pr.json" ;;
+  "pr merge") echo "$@" >> "$HOME/merged"; sed -i.bak s/OPEN/MERGED/ "$HOME/pr.json" ;;
   "api "*) case "$2" in */branches/missing) exit 1 ;; esac ;;
 esac
 """
@@ -45,7 +48,7 @@ class TestDashboard(PlaneCase):
         (self.conf / "credentials").write_text(f"PLANE_API_TOKEN={TOKEN}\n" + "".join(
             f"AIWF_{k}=x\n" for k in ("LITELLM_URL", "LITELLM_KEY", "OPUS_MODEL", "SONNET_MODEL")))
         self.env.update(PATH=f"{bin_dir}:{self.env['PATH']}", AIWF_PROFILES=str(self.profiles),
-                        AIWF_DASHBOARD_ENV=str(self.tmp / ".env"))
+                        AIWF_DASHBOARD_ENV=str(self.tmp / ".env"), AIWF_TELEGRAM_API=self.telegram().url)
         with socket.socket() as s:
             s.bind(("127.0.0.1", 0))
             self.port = s.getsockname()[1]
@@ -62,6 +65,15 @@ class TestDashboard(PlaneCase):
             self.fail(f"{e}\n{(self.tmp / 'dashboard.log').read_text()}")
         self.cookie = self.open_link()
         self.wait_for(lambda: self.get("state")[0] == 200, what="the page to open")
+
+    def telegram(self):
+        self.taps, self.api = [], FakeAPI()
+        self.addCleanup(self.api.close)
+        self.api.routes.update(
+            sendMessage=lambda p: {"ok": True, "result": {"message_id": 7, "chat": {"id": 42}}},
+            getUpdates=lambda p: {"ok": True, "result": [t for t in self.taps if t["update_id"] >= int(p["offset"])]} if self.taps or time.sleep(0.3) else {"ok": True, "result": []},
+            editMessageText=lambda p: {"ok": True, "result": {}}, answerCallbackQuery=lambda p: {"ok": True, "result": True})
+        return self.api
 
     def open_link(self):
         """The cookie a browser gets from the link."""
@@ -304,6 +316,26 @@ class TestDashboard(PlaneCase):
         self.assertEqual(self.post("model", {"slug": "gadget", "auth": "subscription"})[0], 200)
         self.assertEqual(self.project()["model"]["auth"], "subscription")
         self.assertIn("AIWF_LITELLM_KEY=sk-secret-1\n", creds.read_text(), "kept for switching back")
+
+    def test_merge_from_the_phone(self):
+        (self.conf / "credentials").write_text((self.conf / "credentials").read_text() + "TELEGRAM_BOT_TOKEN=1:bot\nTELEGRAM_CHAT_ID=42\n")
+        self.assertEqual(self.add_repo()["state"], "done")
+        wd = self.home / "work/gadget-wt"
+        self.assertIn("./ask-merge", (wd / ".claude/skills/gadget-flow/SKILL.md").read_text(), "a new repo has it from the start")
+        url = "https://github.com/acme/gadget/pull/9"
+        (self.home / "pr.json").write_text(json.dumps({
+            "number": 9, "state": "OPEN", "isDraft": False, "baseRefName": "dev", "headRefName": "feature/wid-4", "headRefOid": "abc123def",
+            "title": "WID-4 Keep the code", "url": url, "mergeable": "MERGEABLE", "statusCheckRollup": [{"name": "ci", "conclusion": "SUCCESS"}]}))
+        self.assertEqual(self.post("start", {"slug": "gadget"})[0], 200)
+        self.wait_for(lambda: self.project()["session"] == "running", what="claude to run")
+        self.run_cmd(wd / "ask-merge", "WID-4", url, check=0)
+        sent = [p for m, p, _ in self.api.calls if m == "sendMessage"][0]
+        self.assertIn("WID-4 Keep the code", sent["text"])
+        token = json.loads((wd / "merges/WID-4.json").read_text())["token"]
+        self.taps.append({"update_id": 5, "callback_query": {"id": "q", "from": {"id": 42}, "data": token + ":y",
+                                                             "message": {"message_id": 7, "chat": {"id": 42}}}})
+        self.wait_for(lambda: "[merge] WID-4 MERGED" in self.get("screen/gadget")[1]["text"], 25, "the answer in the session")
+        self.assertEqual((self.home / "merged").read_text(), f"pr merge {url} --squash --match-head-commit abc123def\n")
 
     def test_add_a_repo_then_hand_over_a_card(self):
         self.assertIn("branch", self.post("preview", {**FORM, "branch": "missing"})[1]["error"])

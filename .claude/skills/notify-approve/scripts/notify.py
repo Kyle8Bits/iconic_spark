@@ -2,6 +2,7 @@
 """Send one message to Telegram and/or the project's Slack channel.
 
   notify.py [--to telegram,slack] [--level info|alert] [--project EXAMPLE] "message"
+  notify.py --to auto "message"      every channel that has its keys
   echo "message" | notify.py --level alert
 
 Exit 0 when every target got it; 1 when at least one failed (the error says which).
@@ -12,7 +13,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from aiwf_common import DEFAULT_CREDS, cred, slack, telegram  # noqa: E402
+from aiwf_common import DEFAULT_CREDS, cred, has_hermes, slack, telegram  # noqa: E402
 
 
 def main(argv=None):
@@ -32,6 +33,12 @@ def main(argv=None):
 
     failed = []
     targets = [t.strip() for t in a.to.split(",") if t.strip()]
+    if targets == ["auto"]:
+        have = lambda *keys: all(cred(k, a.creds, required=False) for k in keys)
+        targets = [n for n, ok in (("telegram", has_hermes() or have("TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID")),
+                                   ("slack", have("SLACK_BOT_TOKEN") and (a.channel or have("SLACK_NOTIFY_CHANNEL")))) if ok]
+        if not targets:
+            failed.append("neither Telegram nor Slack is set up")
     if "telegram" in targets:
         try:
             telegram(text, a.creds)

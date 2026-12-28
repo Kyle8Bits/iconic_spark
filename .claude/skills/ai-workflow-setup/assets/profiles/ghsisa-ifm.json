@@ -9,6 +9,7 @@
     "production": "dev"
   },
   "merge": "person",
+  "merge_method": "merge",
   "sources": {
     "plane": {
       "workspace": "iconicspark",

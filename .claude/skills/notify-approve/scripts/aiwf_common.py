@@ -4,6 +4,7 @@ import os
 import shutil
 import subprocess
 import sys
+import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -45,15 +46,33 @@ def slack(method, token, payload=None, **params):
     return d
 
 
+def hermes_bin():
+    return shutil.which("hermes") or os.path.expanduser("~/.local/bin/hermes")
+
+
+def has_hermes():
+    return os.path.exists(hermes_bin()) and not os.environ.get("AIWF_NO_HERMES")
+
+
+def telegram_api(call, creds=DEFAULT_CREDS, wait=25, **params):
+    """One Bot API call; gives its result. An error never holds the address, because the token is in it."""
+    data = urllib.parse.urlencode(params).encode()
+    try:
+        with urllib.request.urlopen(f"{TELEGRAM_API}/bot{cred('TELEGRAM_BOT_TOKEN', creds)}/{call}", data=data, timeout=wait) as r:
+            d = json.load(r)
+    except urllib.error.HTTPError as e:
+        raise RuntimeError(f"telegram {call}: HTTP {e.code}") from None
+    except (OSError, ValueError) as e:
+        raise RuntimeError(f"telegram {call}: {type(e).__name__}") from None
+    if not d.get("ok"):
+        raise RuntimeError(f"telegram {call} failed")
+    return d.get("result")
+
+
 def telegram(text, creds=DEFAULT_CREDS):
     """Hermes first (it owns the bot token), Bot API as fallback."""
-    hermes = shutil.which("hermes") or os.path.expanduser("~/.local/bin/hermes")
-    if os.path.exists(hermes) and not os.environ.get("AIWF_NO_HERMES"):
-        r = subprocess.run([hermes, "send", "-t", "telegram", "-q", text], capture_output=True, text=True)
+    if has_hermes():
+        r = subprocess.run([hermes_bin(), "send", "-t", "telegram", "-q", text], capture_output=True, text=True)
         if r.returncode == 0:
             return
-    tok, chat = cred("TELEGRAM_BOT_TOKEN", creds), cred("TELEGRAM_CHAT_ID", creds)
-    data = urllib.parse.urlencode({"chat_id": chat, "text": text}).encode()
-    with urllib.request.urlopen(f"{TELEGRAM_API}/bot{tok}/sendMessage", data=data, timeout=25) as r:
-        if not json.load(r).get("ok"):
-            raise RuntimeError("telegram sendMessage failed")
+    telegram_api("sendMessage", creds, chat_id=cred("TELEGRAM_CHAT_ID", creds), text=text)
