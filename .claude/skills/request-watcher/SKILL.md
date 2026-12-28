@@ -56,11 +56,13 @@ Todo; the watcher and the orchestrator move it from there. The scaffold writes `
 dir (= `plane_board.py` with this project's options).
 
 ```bash
-./board setup --name "Widget"            # lists the project, columns and labels it would create
+./board setup --name "Widget"            # lists the project, columns, labels and sample card it would create
 ./board setup --name "Widget" --apply    # creates them; never renames or deletes
 AIWF_MODE=pilot bash ~/.hermes/scripts/<slug>-plane-watch.sh --dry-run
 ```
 
+- Setup leaves one sample card in Backlog: without any card Plane shows an empty page instead of the columns.
+  No agent takes cards from Backlog. If it was deleted, `setup --apply` puts it back.
 - The job does nothing unless the project's `AIWF_MODE` is `pilot` (wiki and Slack jobs: `sky-team`);
   change it with `ai-workflow-setup/scripts/switch.py`. To try a job early: `AIWF_MODE=pilot bash <job> --dry-run`.
 - No `--init`: the board itself says what is waiting. State only remembers what was handed over.

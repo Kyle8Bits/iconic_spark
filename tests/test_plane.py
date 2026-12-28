@@ -88,7 +88,11 @@ class FakePlane:
                 return rows[-1]
             return rows
         if len(rest) == 1:
-            wanted = q["state_id__in"].split(",")
+            if method == "POST":
+                n = 900 + len(self.items)
+                self.items[n] = {"id": f"i{n}", "sequence_id": n, "identifier": f"WID-{n}", "label_ids": [], **body}
+                return self.items[n]
+            wanted = q["state_id__in"].split(",") if "state_id__in" in q else [s["id"] for s in self.states]
             return [{k: v for k, v in x.items() if k != "description_html"}
                     for x in self.items.values() if x["state_id"] in wanted]
         item = next((x for x in self.items.values() if rest[1] in (x["id"], x["identifier"])), None)
@@ -141,6 +145,8 @@ class TestPlaneBoard(PlaneCase):
         by_order = [s["name"] for s in sorted(self.plane.states, key=lambda s: s["sequence"])]
         self.assertEqual(by_order, COLUMNS)
         self.assertEqual(len(self.plane.labels), 8)
+        self.assertEqual(self.board("list", "Backlog", check=0).stdout.count("Sample card"), 1)
+        self.assertEqual(self.board("list", check=0).stdout, "", "the sample is not in a column agents take cards from")
         before = len(self.plane.writes)
         self.board("setup", "--apply", check=0)
         self.assertEqual(len(self.plane.writes), before, "a second run creates nothing")
@@ -148,7 +154,9 @@ class TestPlaneBoard(PlaneCase):
 
     def test_setup_fills_gaps_in_an_existing_board(self):
         self.start(columns=["Backlog", "Todo", "In Progress", "Done", "Cancelled"])
+        self.plane.add(1)
         self.assertEqual(self.board("check").returncode, 1)
+        self.assertIn("would create the sample card in Backlog", self.board("setup", check=0).stdout)
         self.board("setup", "--apply", check=0)
         by_order = [s["name"] for s in sorted(self.plane.states, key=lambda s: s["sequence"])]
         self.assertEqual(by_order, COLUMNS[:-1] + ["Cancelled"], "Plane's own Cancelled is used as Cancel")

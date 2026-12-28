@@ -240,6 +240,15 @@ class Board:
         return "\n\n".join(parts) + "\n"
 
 
+# Plane shows an empty page instead of the columns while a project has no card; the watcher never takes cards from Backlog
+SAMPLE = "Sample card: keeps the board visible, no work to do"
+SAMPLE_TEXT = "Example only. It stays in Backlog, so no agent picks it up. Do not move it to Todo."
+
+
+def has_sample(b):
+    return any(x["name"] == SAMPLE for x in b.listing(b.path("work-items/")))
+
+
 def missing_labels(b):
     have = {x["name"].lower() for x in b.listing(b.path("labels/"))}
     return [n for n in LABELS if n not in have]
@@ -272,6 +281,11 @@ def cmd_setup(b, a):
         print(f"{'create' if a.apply else 'would create'} label {n}")
         if a.apply:
             b.api("POST", b.path("labels/"), body={"name": n, "color": LABELS[n]})
+    if not pid or not has_sample(b):
+        print(f"{'create' if a.apply else 'would create'} the sample card in Backlog")
+        if a.apply:
+            b.api("POST", b.path("work-items/"), body={"name": SAMPLE, "state_id": b.columns()["Backlog"], "priority": "none",
+                                                       "description_html": f"<p>{SAMPLE_TEXT}</p>"})
     if a.apply:
         return cmd_check(b, a)
     print("nothing was changed; add --apply to create what is listed")
