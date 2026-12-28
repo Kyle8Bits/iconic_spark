@@ -9,6 +9,7 @@ import threading
 import unittest
 import urllib.error
 import urllib.request
+from unittest import mock
 
 from helpers import HAS_TMUX, PY, REPO
 from test_plane import TOKEN, PlaneCase
@@ -53,7 +54,10 @@ class TestDashboard(PlaneCase):
         self.addCleanup(proc.wait)
         self.addCleanup(proc.terminate)
         self.link = self.conf / "state" / f"dashboard-{self.port}.link"
-        self.wait_for(lambda: self.link.is_file() and self.link.read_text().endswith("\n"), what="the link")
+        try:
+            self.wait_for(lambda: self.link.is_file() and self.link.read_text().endswith("\n"), what="the link")
+        except AssertionError as e:
+            self.fail(f"{e}\n{(self.tmp / 'dashboard.log').read_text()}")
         self.cookie = f"aiwf{self.port}=" + self.link.read_text().strip().partition("?key=")[2]
         self.wait_for(lambda: self.get("state")[0] == 200, what="the page to open")
 
@@ -170,8 +174,15 @@ class TestDashboard(PlaneCase):
         self.assertEqual(self.post("type", {"name": "side", "key": "Enter"})[0], 409)
         self.assertEqual(self.tmux("has-session", "-t", "=side-2").returncode, 0)
         self.assertEqual(self.post("open", {"name": "side"})[0], 200)
-        self.assertEqual((find()["state"], find()["dir"]), ("shell", str(folder)))
+        self.wait_for(lambda: find()["state"] == "shell", what="the shell to start")
+        self.assertEqual(find()["dir"], str(folder))
         self.assertEqual(self.post("open", {"name": "never-seen"})[0], 409)
+
+    def test_no_name_lookup(self):
+        sys.path.insert(0, str(REPO / "scripts"))
+        import dashboard
+        with mock.patch("socket.getfqdn", side_effect=AssertionError("a slow DNS would hold up the start")):
+            dashboard.Server(("127.0.0.1", 0), None).server_close()
 
     def test_stop_and_delete(self):
         find = lambda name: next((t for t in self.get("terminals")[1] if t["name"] == name), None)

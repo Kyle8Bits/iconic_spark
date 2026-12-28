@@ -20,6 +20,7 @@ import secrets
 import shutil
 import signal
 import socket
+import socketserver
 import subprocess
 import sys
 import threading
@@ -737,6 +738,15 @@ def handler(control, port, key):
     return Handler
 
 
+class Server(ThreadingHTTPServer):
+    daemon_threads = True
+
+    def server_bind(self):
+        # HTTPServer looks up the name of 127.0.0.1 here; with a slow DNS that takes half a minute and nothing uses it
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--port", type=int, default=8787)
@@ -750,10 +760,9 @@ def main(argv=None):
         sys.exit("tmux is not installed")
     control, key = Control(), secrets.token_urlsafe(24)
     try:
-        server = ThreadingHTTPServer(("127.0.0.1", a.port), handler(control, a.port, key))
+        server = Server(("127.0.0.1", a.port), handler(control, a.port, key))
     except OSError as e:
         sys.exit(f"port {a.port}: {e.strerror}. Already running? See --link, or use --port")
-    server.daemon_threads = True
     threading.Thread(target=control.loop, daemon=True).start()
     link_file.parent.mkdir(parents=True, exist_ok=True)
     link_file.unlink(missing_ok=True)

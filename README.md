@@ -125,7 +125,7 @@ The repo holds no secret, only key names and where they are stored.
 python3 -m unittest discover -s tests
 ```
 
-83 tests, standard library only, about 100 seconds. Each test runs in a temp dir with a fake HOME, its own tmux server
+84 tests, standard library only, about 100 seconds. Each test runs in a temp dir with a fake HOME, its own tmux server
 and fake Slack/Outline/Plane/Telegram APIs, so it never touches a running session or a real key.
 CI runs the same suite plus shellcheck on Linux and macOS for every PR. Details: [`tests/README.md`](tests/README.md).
 
