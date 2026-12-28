@@ -39,6 +39,7 @@ The command checks the target first. If something is missing, it says what and *
    ```
 2. Run `python3 scaffold_project.py --profile <slug>`. Existing files are kept; only what is missing is added.
 3. With Plane: run `./board setup --name "<name>"` in the work dir, read the list, then add `--apply` to create it.
+   It also puts one sample card in Backlog, so that Plane shows the columns; leave it there.
 4. Register **both** watchers in cron with the commands step 2 printed. Cron never needs another change.
 
 **Each time:**
@@ -75,6 +76,7 @@ To merge yourself instead of letting the agent do it, add `"merge": "person"`.
 | Symptom | What to do |
 |---|---|
 | `not ready, missing: ...` | Run `scaffold_project.py --profile <slug>` again, then the commands it prints |
+| Plane shows an empty page instead of the columns | the project has no card left. `./board setup --apply` puts the sample card back |
 | `not ready, the Plane board` | `./board setup` shows the missing columns / labels; add `--apply` |
 | `not ready: cannot find the ... flow` | The first heading of the flow part, or `## Project rules`, was renamed in the flow skill. Restore it |
 | scaffold says `runs in mode X but the profile says Y` | `"mode"` was edited by hand in the profile. Use `switch.py` |

@@ -83,6 +83,8 @@ Tickets and card comments are in English unless a person asks for another langua
 - The watcher hands over one card at a time, when no card is In Progress or PR. Order: priority, then the older card.
 - A card handed over but still In Queue after 30 minutes is handed over again, with a message. Moved back to Todo, it is
   handed over again as soon as its turn comes.
+- `board setup --apply`, also run by **Add repo**, makes sure Backlog has one sample card, because Plane hides the columns
+  of a project without cards. Agents never take cards from Backlog.
 - When a card being worked on is cancelled, moved back to Backlog or deleted, the orchestrator is told to stop before it
   gets another card.
 - Orchestrator session not ready: say so once, leave the card, try again on the next run.
