@@ -26,6 +26,15 @@ scripts/dashboard.sh
 
 It prints a link like `http://127.0.0.1:8787/?key=...`. The page keeps running after you close the terminal.
 
+**To keep one address,** choose a password once. Then bookmark `http://127.0.0.1:8787` and sign in there:
+
+```bash
+scripts/dashboard.sh password
+```
+
+It is saved as `AIWF_DASHBOARD_PASSWORD` in `.env` of this folder, which only you can read and git ignores. Use one you
+use nowhere else.
+
 ## 2. Open it on your laptop
 
 In a terminal **on your laptop**, with the same user and host you use for `ssh`:
@@ -35,7 +44,7 @@ ssh -N -L 8787:127.0.0.1:8787 <user>@<host>
 ```
 
 It prints nothing and stays open; that is the tunnel. If your `ssh` command has `-p <port>` or `-i <key>`, add them here
-too. Now open the link from step 1 in your laptop's browser.
+too. Now open the address from step 1 in your laptop's browser.
 
 If you only have a remote desktop, skip the tunnel and open the link in a browser on the remote Mac.
 
@@ -61,24 +70,32 @@ How cards move, and the other mode: [`MODES.md`](MODES.md).
 
 | To | Run on the remote Mac |
 |---|---|
-| see the link again | `scripts/dashboard.sh` |
+| see the address again | `scripts/dashboard.sh` |
+| choose or change the password (signs every browser out) | `scripts/dashboard.sh password` |
 | close the page (sessions and agents go on) | `scripts/dashboard.sh stop` |
 | update | `git pull`, then `scripts/dashboard.sh stop` and `scripts/dashboard.sh` |
 
-The link changes at every start. The page does not start by itself after a reboot, and **Pick up cards** is off after
+A browser stays signed in for 30 days, or until the next start. Without a password the link changes at every start. The page does not start by itself after a reboot, and **Pick up cards** is off after
 every start.
+
+To open a tmux session in your own terminal, copy the `tmux a -t <name>` line on its card in Screen or Sessions and run it
+on the remote Mac (after `ssh`). Leave it with Ctrl+B, then D; the session keeps running.
 
 ## Keep it safe
 
-- Whoever has the link and can reach the port can type commands as you. Do not send the link to anyone and hide it in
-  screenshots.
+- Whoever has the password or the link and can reach the port can type commands as you. Do not send them to anyone and
+  hide the link in screenshots.
+- After 5 wrong passwords in a row nobody can try for a minute.
+- On a shared Mac, sign in only while your page runs: when it is closed, another account can take the port and show a
+  copy of the sign-in page.
 - The page listens on 127.0.0.1 only. Do not publish the port with a proxy or a public tunnel; use SSH.
 
 ## When something is wrong
 
 | You see | Do |
 |---|---|
-| "This page needs its link" | the page was restarted: run `scripts/dashboard.sh` and open the new link |
+| you forgot the password | choose a new one: `scripts/dashboard.sh password` |
+| "This page needs its link" | no password is set, or it has fewer than 8 characters, and the page was restarted: run `scripts/dashboard.sh` and open the new link |
 | the browser cannot connect | check that the tunnel is still open, and that both port numbers in it match the link |
 | `ssh`: "Address already in use" | an old tunnel is still open on your laptop; close it |
 | "the page did not start" | run the command in the message to see why. Most often the port is taken, see below |

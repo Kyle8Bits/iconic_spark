@@ -46,7 +46,8 @@ the mode. Change either with `switch.py`: how-to in [`docs/MODES.md`](docs/MODES
 ## Control page
 
 ```bash
-scripts/dashboard.sh         # start it in the background and print the link; the link changes at every start
+scripts/dashboard.sh           # start it in the background and print the address
+scripts/dashboard.sh password  # once: choose a password, then the address stays the same
 scripts/dashboard.sh stop
 ```
 

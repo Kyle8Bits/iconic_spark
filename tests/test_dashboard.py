@@ -1,4 +1,5 @@
 """scripts/dashboard.py: sessions, agents, picking up cards, adding a repo; own tmux server, fake Plane and gh."""
+import http.client
 import json
 import pty
 import os
@@ -43,7 +44,8 @@ class TestDashboard(PlaneCase):
         (self.conf / "projects").mkdir(parents=True)
         (self.conf / "credentials").write_text(f"PLANE_API_TOKEN={TOKEN}\n" + "".join(
             f"AIWF_{k}=x\n" for k in ("LITELLM_URL", "LITELLM_KEY", "OPUS_MODEL", "SONNET_MODEL")))
-        self.env.update(PATH=f"{bin_dir}:{self.env['PATH']}", AIWF_PROFILES=str(self.profiles))
+        self.env.update(PATH=f"{bin_dir}:{self.env['PATH']}", AIWF_PROFILES=str(self.profiles),
+                        AIWF_DASHBOARD_ENV=str(self.tmp / ".env"))
         with socket.socket() as s:
             s.bind(("127.0.0.1", 0))
             self.port = s.getsockname()[1]
@@ -58,8 +60,15 @@ class TestDashboard(PlaneCase):
             self.wait_for(lambda: self.link.is_file() and self.link.read_text().endswith("\n"), what="the link")
         except AssertionError as e:
             self.fail(f"{e}\n{(self.tmp / 'dashboard.log').read_text()}")
-        self.cookie = f"aiwf{self.port}=" + self.link.read_text().strip().partition("?key=")[2]
+        self.cookie = self.open_link()
         self.wait_for(lambda: self.get("state")[0] == 200, what="the page to open")
+
+    def open_link(self):
+        """The cookie a browser gets from the link."""
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+        self.addCleanup(conn.close)
+        conn.request("GET", "/?key=" + self.link.read_text().strip().partition("?key=")[2])
+        return (conn.getresponse().headers.get("Set-Cookie") or "").partition(";")[0]
 
     def request(self, req):
         try:
@@ -132,6 +141,43 @@ class TestDashboard(PlaneCase):
         self.assertNotIn("key=", page.url)
         for name, start in (("logo.svg", b"<svg"), ("logo.png", b"\x89PNG")):  # the tab icon shows on the locked page too
             self.assertTrue(urllib.request.urlopen(f"http://127.0.0.1:{self.port}/{name}", timeout=10).read().startswith(start))
+
+    def test_sign_in_with_a_password(self):
+        env, script = self.tmp / ".env", REPO / "scripts/dashboard.sh"
+        env.write_text("OTHER=1\nAIWF_DASHBOARD_PASSWORD=short\n")
+        page = lambda: urllib.request.urlopen(f"http://127.0.0.1:{self.port}/", timeout=10)
+        login = lambda word, **h: self.post("login", {"password": word}, headers={"X-AIWF": "1", "Cookie": "", **h})[0]
+        with self.assertRaises(urllib.error.HTTPError) as e:
+            page()
+        self.assertIn(b"needs its link", e.exception.read())
+        self.assertEqual(login("short"), 401, "too short to count as a password")
+        self.assertEqual(login(""), 401)
+
+        for bad in ("1234567", "'quoted-word'"):
+            self.assertNotEqual(self.run_cmd("bash", script, "password", input=bad + "\n").returncode, 0)
+        done = self.run_cmd("bash", script, "password", input="mật khẩu #1\n", check=0)
+        self.assertNotIn("mật khẩu", done.stdout + done.stderr)
+        self.assertEqual(env.read_text(), "OTHER=1\nAIWF_DASHBOARD_PASSWORD=mật khẩu #1\n")
+        self.assertEqual(env.stat().st_mode & 0o777, 0o600)
+        self.assertEqual(self.get("state")[0], 401, "a new password signs everyone out")
+        with self.assertRaises(urllib.error.HTTPError) as e:
+            page()
+        self.assertIn(b'type="password"', e.exception.read())
+        shown = self.run_cmd(PY, REPO / "scripts/dashboard.py", "--port", self.port, "--link", check=0).stdout
+        self.assertEqual(shown, f"http://127.0.0.1:{self.port}\n", "the address stays the same and holds no key")
+
+        self.assertEqual(login("mật khẩu #1", Origin="http://evil.example"), 403)
+        req = urllib.request.Request(f"http://127.0.0.1:{self.port}/api/login", method="POST", headers={"X-AIWF": "1"},
+                                     data=json.dumps({"password": "mật khẩu #1"}).encode())
+        with urllib.request.urlopen(req, timeout=10) as r:
+            given = r.headers["Set-Cookie"]
+        self.assertIn("HttpOnly; SameSite=Strict", given)
+        self.assertEqual(self.get("state", Cookie=given.partition(";")[0])[0], 200)
+        env.chmod(0o644)
+        self.assertEqual([login("wrong-word") for _ in range(5)], [401] * 5)
+        self.assertEqual(env.stat().st_mode & 0o777, 0o600, "made private again")
+        self.assertEqual(login("mật khẩu #1"), 429, "no more guesses for a while")
+        self.assertEqual(self.get("state", Cookie=given.partition(";")[0])[0], 200, "who is in stays in")
 
     def test_start_script(self):
         with socket.socket() as sock:

@@ -42,9 +42,9 @@ class Sandbox(unittest.TestCase):
             subprocess.run(["tmux", "kill-server"], env=self.env, capture_output=True)
         shutil.rmtree(self.tmp, ignore_errors=True)
 
-    def run_cmd(self, *args, env=None, check=None, timeout=60):
+    def run_cmd(self, *args, env=None, check=None, timeout=60, input=None):
         r = subprocess.run([str(a) for a in args], env={**self.env, **(env or {})}, capture_output=True,
-                           text=True, timeout=timeout)
+                           text=True, timeout=timeout, input=input)
         if check is not None:
             self.assertEqual(r.returncode, check, f"{args}\nstdout:\n{r.stdout}\nstderr:\n{r.stderr}")
         return r
