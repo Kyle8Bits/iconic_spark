@@ -9,7 +9,7 @@ skills are added.
 |---|---|
 | `ai-workflow-setup` | bootstrap a project: prerequisites, scaffold from a profile, wire watcher/notify/recovery |
 | `agent-workers` | headless Claude agents: prompt template, launch via LiteLLM, subscription login or OAuth, wait, review |
-| `request-watcher` | Outline / Slack polling -> inbox file + prompt into the tmux pane |
+| `request-watcher` | Outline / Slack / Plane polling -> inbox file + prompt into the tmux pane |
 | `notify-approve` | Telegram + Slack messages, reaction approvals |
 | `session-recovery` | tmux + Claude Code back after reboot, LaunchAgent every 5 min |
 | `common-skills` | this catalog and the sync script |

@@ -1,6 +1,7 @@
 {
   "slug": "example",
   "display": "Example project",
+  "mode": "sky-team",
   "repo": "acme/widget",
   "workroot": "~/work",
   "branches": {"integration": "uat", "production": "main"},

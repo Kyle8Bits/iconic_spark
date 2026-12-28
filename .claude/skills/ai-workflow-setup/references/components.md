@@ -23,6 +23,10 @@ parent): deep chains become unreadable fast.
 **Slack - discussion and quick requests (supporting).** Short asks and pings. The watcher turns
 messages into prompts; anything that changes scope should still end up on the wiki.
 
+**Plane board (main, pilot mode).** Replaces wiki and Slack as the source: a card in Todo is approved
+work, its column is the status and its comments hold questions, answers and results. One workspace,
+one project per repo. `uat` = Done + UAT cards, `main` = Done cards. See `request-watcher`.
+
 ## Integration (supporting, not optional)
 
 **Watcher.** Polls the sources every 5-10 minutes and, when something new appears, types one short

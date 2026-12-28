@@ -6,7 +6,7 @@ the person in Vietnamese, briefly.
 
 The person starts you with a prompt like:
 
-> Setup AI workflow cho project **<tên>** (repo **<org/repo>**), nguồn việc **<wiki / Slack>**.
+> Setup AI workflow cho project **<tên>** (repo **<org/repo>**), mode **<sky-team: wiki, Slack / pilot: Plane>**.
 > Làm theo `docs/AI-SETUP.md` trong repo Kyle8Bits/iconic_spark.
 
 ## 0. Get the kit
@@ -36,11 +36,11 @@ for the rest. If you run inside tmux on macOS, keychain and `gh` work; over plai
 
 ```bash
 gh repo clone <org/repo> ~/work/<repo>            # if not cloned
-python3 ~/work/iconic_spark/.claude/skills/ai-workflow-setup/scripts/detect_repo.py --repo ~/work/<repo> --slug <slug> --write
+python3 ~/work/iconic_spark/.claude/skills/ai-workflow-setup/scripts/detect_repo.py --repo ~/work/<repo> --slug <slug> --write   # pilot: add --mode pilot
 ```
 Then open the draft profile and complete it from the repo itself: its `CLAUDE.md`, `docs/`,
-CI workflows, deploy config. Compare with the sample profile (`example`: wiki + UAT). Ask the person only for what is not in the repo: wiki
-collection or Slack channel, the BA's name, the approver, the deploy service ids if not in config.
+CI workflows, deploy config. Compare with the sample profile (`example`: sky-team, wiki + UAT; `example-pilot`: Plane + UAT). Ask the person only for what is not in the repo: wiki
+collection or Slack channel and the BA's name (pilot: Plane workspace slug and project identifier), the approver, the deploy service ids if not in config.
 Ask all of them in one message.
 
 ## 3. Scaffold and wire
@@ -52,8 +52,12 @@ python3 $S/ai-workflow-setup/scripts/scaffold_project.py --profile <slug>
 ```
 Run the printed "next" commands yourself except where a value is needed: test DB container,
 watcher `--init`, `hermes cron create ...`, `tmux new -s <slug> -c <workdir>` and start `claude`
-there. Fill the TODO in the project flow skill from what you learned in step 2. Sync the org
+there. Pilot mode: `./board setup` in the work dir lists what it would create in Plane; show it to the
+person and run it with `--apply` after they agree. Fill the TODO in the project flow skill from what you learned in step 2. Sync the org
 skills the project needs into the work dir (`common-skills`).
+
+Agents on the Claude subscription instead of LiteLLM: `switch.py --profile <slug> --auth subscription`.
+That is separate from the mode; see `docs/MODES.md`.
 
 ## 4. Verify
 
@@ -66,7 +70,7 @@ No FAIL lines; the person confirms the test message arrived on Telegram and Slac
 
 ## 5. Dry run
 
-Ask the person (or the BA) to post one tiny real request. Follow it through the project flow skill
+Ask the person (or the BA) to post one tiny real request (pilot: a card moved to Todo). Follow it through the project flow skill
 to UAT and stop before PROD. Report: what worked, what you had to fix by hand (and that you put
 it into the flow skill), what is still missing.
 

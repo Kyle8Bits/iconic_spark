@@ -40,7 +40,8 @@ The AI checks with `check_prereqs.sh`, which prints only SET / MISSING.
 | Deploy (Vercel) | `vercel-token` | token scoped to the team that owns the project | keychain | deploys to Vercel |
 | QA agent on UAT | `<slug>-uat-<role>` | seed/test accounts only | keychain | QA with login |
 | Requirement docs on Drive | `<SLUG>_DRIVE_SA_FILE` (path) | service account with Viewer on the shared folder | project creds (path), JSON file chmod 600 outside repos | source includes Drive |
-| Task tracking (Plane) | `PLANE_API_TOKEN` | personal API token of the workspace member | shared credentials | project tracked in Plane |
+| Plane board (watcher, `./board`) | `PLANE_API_TOKEN` | personal API token of a member of the project; admin of the workspace to run `./board setup` | shared credentials, or keychain `plane-api-token` | pilot mode |
+| Mode of the project | `AIWF_MODE` | `sky-team` or `pilot`, written by the scaffold, changed with `switch.py`; not secret | project creds | always |
 | Recovery | none | — | — | — |
 
 ## How to get each key
@@ -95,7 +96,9 @@ Create -> no roles needed -> Keys -> Add key -> JSON. Save the file outside ever
 `chmod 600`, put its path in `<SLUG>_DRIVE_SA_FILE`. Share the Drive folder with the service
 account's email as Viewer.
 
-**Plane.** projects.<domain> -> Profile settings -> API tokens -> Add token -> `PLANE_API_TOKEN`.
+**Plane.** app.plane.so -> Profile settings -> API tokens -> Add token -> `PLANE_API_TOKEN`, or the keychain:
+`security add-generic-password -a "$USER" -s plane-api-token -w`. A separate Plane account for the agents
+keeps their moves and comments apart from yours; with a shared account, comments start with `[agent]`.
 
 **UAT test accounts.** From the project's seed data or the wiki page that lists demo/UAT accounts.
 Store each as `<slug>-uat-<role>` in the keychain. Never PROD users.
