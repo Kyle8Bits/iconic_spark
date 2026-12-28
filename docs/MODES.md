@@ -57,7 +57,7 @@ Your own edits to the flow are not lost: each mode has its copy (`flow.<mode>.md
 
 Project without UAT: give `integration` and `production` the same branch. The board then has no UAT column and merged is Done.
 To merge yourself instead of letting the agent do it, add `"merge": "person"`.
-With Telegram set up ([`DASHBOARD.md`](DASHBOARD.md), section 4) you then get each green PR on your phone with a Merge button.
+With Telegram set up ([`GETTING-STARTED.md`](GETTING-STARTED.md), part 6) you then get each green PR on your phone with a Merge button.
 
 ## Changing auth
 

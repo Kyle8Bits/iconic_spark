@@ -6,6 +6,19 @@ A workflow for working with AI agents: take in requests, let agents code / test 
 The repo holds diagrams, sample profiles and a set of **skills with scripts**. With it, **the AI sets up the workflow for
 a new project by itself**; people only enter keys, grant access and approve.
 
+## Start here
+
+**[`docs/GETTING-STARTED.md`](docs/GETTING-STARTED.md)**: set up a machine (your own computer is fine), connect GitHub and Plane (Telegram optional), add your
+repo on the control page, and write the first ticket with the
+[`plane-ticket` plugin](https://github.com/Kyle8Bits/plane-prismatic-tour).
+
+| Guide | For |
+|---|---|
+| [`docs/GETTING-STARTED.md`](docs/GETTING-STARTED.md) | people who want to use it, with a Plane board |
+| [`docs/DASHBOARD.md`](docs/DASHBOARD.md) | the control page in detail |
+| [`docs/MODES.md`](docs/MODES.md) | changing where work comes from and how agents reach the model |
+| [`docs/AI-SETUP.md`](docs/AI-SETUP.md) | Claude, when it sets up a project with wiki or Slack |
+
 ## Let the AI set it up
 
 Open Claude Code on the machine that runs the agents (inside tmux) and paste:
@@ -66,7 +79,7 @@ page program restarts. It uses no model tokens, and closing it stops no session 
 It listens on 127.0.0.1 only and the link holds a key, because whoever opens the page can type into your sessions: do not
 share the link. From another computer: `ssh -N -L 8787:127.0.0.1:8787 <user>@<host>`, then open the link there.
 
-To set it up on another Mac, step by step: [`docs/DASHBOARD.md`](docs/DASHBOARD.md).
+Step by step: [`docs/DASHBOARD.md`](docs/DASHBOARD.md).
 
 ## Diagrams
 
