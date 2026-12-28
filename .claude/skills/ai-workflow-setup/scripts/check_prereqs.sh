@@ -5,7 +5,8 @@
 #
 # --project example  = --creds ~/.config/ai-workflow/projects/example.creds:~/.config/ai-workflow/credentials
 # With AIWF_AUTH=subscription (env or creds file) the AIWF_* gateway keys are not required; the Claude
-# login of this machine is checked instead.
+# login of this machine is checked instead. With AIWF_MODE=pilot (the scaffold writes it in the project
+# creds file) the Plane token is required instead of the Outline keys.
 # Exit 1 when something REQUIRED is missing. Run it inside the tmux session the agents use: on macOS
 # the login keychain (gh, keychain tokens) is often locked over a plain SSH login.
 set -uo pipefail
@@ -19,7 +20,7 @@ while [ $# -gt 0 ]; do
     --keys) KEYS=$2; shift 2 ;;
     --keychain) KEYCHAIN=$2; shift 2 ;;
     --project) CREDS="$HOME/.config/ai-workflow/projects/$2.creds:$HOME/.config/ai-workflow/credentials"; shift 2 ;;
-    -h|--help) sed -n '2,10p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,11p' "$0"; exit 0 ;;
     *) echo "unknown option $1" >&2; exit 64 ;;
   esac
 done
@@ -39,15 +40,20 @@ if command -v node >/dev/null; then
   [ "$major" = 22 ] || row warn "node $major" "CI uses Node 22: frontend tests may differ"
 fi
 
-auth=${AIWF_AUTH:-}
-if [ -z "$auth" ]; then
-  OLDIFS=$IFS; IFS=:
+setting() {  # value of a non-secret setting from the environment or the first creds file that has it
+  local v f
+  v=$(printenv "$1" || true)
+  local IFS=:
   for f in $CREDS; do
+    [ -n "$v" ] && break
     f=${f/#\~/$HOME}
-    [ -f "$f" ] && auth=$(grep -E '^AIWF_AUTH=' "$f" | tail -1 | cut -d= -f2- | tr -d "\"'")
-    [ -n "$auth" ] && break
+    [ -f "$f" ] && v=$(grep -E "^$1=" "$f" | tail -1 | cut -d= -f2- | tr -d "\"'")
   done
-  IFS=$OLDIFS
+  echo "$v"
+}
+auth=$(setting AIWF_AUTH)
+if [ "$(setting AIWF_MODE)" = pilot ]; then
+  KEYS=$(echo "$KEYS" | sed 's/OUTLINE_URL,OUTLINE_API_KEY/PLANE_API_TOKEN/')
 fi
 if [ "$auth" = subscription ]; then
   KEYS=$(echo "$KEYS" | tr ',' '\n' | grep -vE '^AIWF_(LITELLM_URL|LITELLM_KEY|OPUS_MODEL|SONNET_MODEL)$' | tr '\n' ',')
@@ -77,6 +83,9 @@ for k in $(echo "$KEYS" | tr ',' ' '); do
       [ -f "$f" ] && grep -qE "^$k=.+" "$f" && v="set" && break
     done
     IFS=$OLDIFS
+  fi
+  if [ -z "$v" ] && [ "$k" = PLANE_API_TOKEN ]; then
+    security find-generic-password -s plane-api-token >/dev/null 2>&1 && v="set"
   fi
   if [ -n "$v" ]; then row SET "$k" ""; else row MISSING "$k" "see references/keys-and-access.md"; bad=1; fi
 done

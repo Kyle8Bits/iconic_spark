@@ -72,6 +72,13 @@ Profile: `assets/profiles/example.json`.
 - **Keys:** shared Outline key; `example.creds` (LiteLLM key, notify channel); keychain `render-api-key`,
   `example-uat-*` QA logins.
 
+## Example: pilot (Plane board), UAT then PROD
+
+Profile: `assets/profiles/example-pilot.json`. Same host, agents, checks and delivery as above; differences:
+- **Source:** one Plane project; the watcher runs every 2 minutes and hands over one card at a time.
+- **Questions:** in a comment, card in Escalation; the person answers and moves it to Todo.
+- **Result:** comments on the card; **PROD:** the whole UAT column in one approved release.
+
 ## Variants
 
 - **Requirement docs outside the wiki (for example Google Drive):** service account file path in the
@@ -87,6 +94,7 @@ Profile: `assets/profiles/example.json`.
 
 | Question | If yes |
 |---|---|
+| Should work be cards on a board, started by moving one to Todo? | `mode: pilot`, needs a UAT branch |
 | Does a BA write requests on the wiki? | wiki watcher, filtered to the BA |
 | Do requests arrive in a project Slack channel? | Slack watcher; `request` kind only if the channel is dedicated |
 | Is there a UAT? | integration branch = `uat`, PROD by release PR on request |

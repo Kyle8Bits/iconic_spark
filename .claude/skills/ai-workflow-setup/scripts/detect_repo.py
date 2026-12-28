@@ -3,11 +3,12 @@
 
   detect_repo.py --repo ~/work/widget                       print what was found
   detect_repo.py --repo ~/work/widget --slug example --write   write assets/profiles/example.json (draft)
+  detect_repo.py --repo ~/work/widget --slug example --write --mode pilot   same, work comes from a Plane board
 
 Looks at: git remote + remote branches, .github/workflows/*.yml (job names, run commands, Node and
 Python versions), render.yaml, vercel.json, docker-compose*.y*ml (database image), package.json
 scripts, pytest/vitest config, CLAUDE.md and docs/contracts presence. Everything it cannot know
-(wiki collection, Slack channel, approver, key values) is left as <...> for the AI to ask about.
+(wiki collection, Plane project, Slack channel, approver, key values) is left as <...> for the AI to ask about.
 """
 import argparse
 import json
@@ -95,6 +96,8 @@ def main(argv=None):
     ap.add_argument("--repo", required=True)
     ap.add_argument("--slug")
     ap.add_argument("--write", action="store_true", help="write assets/profiles/<slug>.json (refuses to overwrite)")
+    ap.add_argument("--mode", choices=["sky-team", "pilot"], default="sky-team",
+                    help="sky-team: work from wiki/Slack; pilot: work from a Plane board")
     ap.add_argument("--port", type=int, default=5450, help="test DB port for this project")
     a = ap.parse_args(argv)
     repo = Path(a.repo).expanduser().resolve()
@@ -107,6 +110,8 @@ def main(argv=None):
     branches = sorted({b.strip().replace("origin/", "") for b in git(repo, "branch", "-r").splitlines() if "->" not in b})
     integration = "uat" if "uat" in branches else ("develop" if "develop" in branches else ("dev" if "dev" in branches else "main"))
     production = "main" if "main" in branches else ("master" if "master" in branches else "<production branch>")
+    if a.mode == "pilot" and integration == production:
+        integration = "uat"  # pilot needs one; the scaffold reminds that it must exist
     wf = workflows(repo)
     dep = deploys(repo)
     db = database(repo)
@@ -132,9 +137,11 @@ def main(argv=None):
     if found["has_contracts"]:
         rules.append("Read docs/contracts/ before work; behaviour change updates the contract in the same PR.")
     profile = {
-        "slug": a.slug, "display": a.slug, "repo": full, "workroot": "~/work",
+        "slug": a.slug, "display": a.slug, "mode": a.mode, "repo": full, "workroot": "~/work",
         "branches": {"integration": integration, "production": production},
-        "sources": {"wiki": {"collection": "<wiki collection id>", "authors": ["<BA name>"], "every": "10m"},
+        "sources": {"plane": {"workspace": "<plane workspace slug>",
+                              "project": re.sub(r"\W|_", "", a.slug).upper()[:5], "every": "2m"}} if a.mode == "pilot" else
+                   {"wiki": {"collection": "<wiki collection id>", "authors": ["<BA name>"], "every": "10m"},
                     "slack": None},
         "approver_slack_id": "<approver Slack member id>",
         "notify_channel": "<project Slack channel id>",
@@ -149,7 +156,9 @@ def main(argv=None):
             {"name": "AIWF_LITELLM_KEY", "store": f"projects/{a.slug}.creds", "for": "agents, virtual key per project"},
             {"name": "SLACK_NOTIFY_CHANNEL", "store": f"projects/{a.slug}.creds", "for": "reports and alerts"},
             {"name": "GitHub", "store": "gh auth (keyring)", "for": "push, PR, merge"},
-        ] + ([{"name": "render-api-key", "store": "keychain", "for": "deploy checks"}] if "render" in plat else [])
+        ] + ([{"name": "PLANE_API_TOKEN", "store": "shared credentials or keychain plane-api-token",
+               "for": "Plane board: watcher and ./board"}] if a.mode == "pilot" else [])
+          + ([{"name": "render-api-key", "store": "keychain", "for": "deploy checks"}] if "render" in plat else [])
           + ([{"name": "vercel-token", "store": "keychain", "for": "web deploys"}] if "vercel" in plat else []),
         "rules": rules,
         "_detected": {k: found[k] for k in ("remote_branches", "node", "python", "ci_on_pr", "has_claude_md")},

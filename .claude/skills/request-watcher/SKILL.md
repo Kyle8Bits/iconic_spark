@@ -1,11 +1,11 @@
 ---
 name: request-watcher
-description: Poll an Outline wiki collection or a Slack channel every few minutes and hand new requests to the project's orchestrator Claude Code session in tmux (inbox file + one typed prompt), silently and without spending model tokens. Use this when setting up or fixing the "watcher" of an agent workflow, when someone wants Claude to pick up BA wiki updates or Slack requests automatically, when a Hermes cron watch job misbehaves, or says "tự check wiki/slack 10 phút một lần", "watch kênh slack rồi giao cho agent".
+description: Poll an Outline wiki collection, a Slack channel or a Plane board (pilot mode) every few minutes and hand new requests to the project's orchestrator Claude Code session in tmux (inbox file + one typed prompt), silently and without spending model tokens. Use this when setting up or fixing the "watcher" of an agent workflow, when someone wants Claude to pick up BA wiki updates or Slack requests automatically, when a Hermes cron watch job misbehaves, or says "tự check wiki/slack 10 phút một lần", "watch kênh slack rồi giao cho agent", "lấy card Todo trên Plane làm", or wants the project's Plane board created or its cards moved.
 ---
 
 # Request watcher
 
-The watcher is the supporting component between the sources (wiki, Slack) and the orchestrator.
+The watcher is the supporting component between the sources (wiki and Slack in sky-team mode, a Plane board in pilot mode) and the orchestrator.
 It polls, writes what is new to the project's `inbox/`, and types one short prompt into the tmux
 pane where the orchestrator runs. Polling is chosen over webhooks because it needs no public
 endpoint, and an empty poll costs nothing.
@@ -16,9 +16,11 @@ endpoint, and an empty poll costs nothing.
 |---|---|
 | `scripts/outline_watch.py` | new/updated pages and new comments in one Outline collection, optional author filter |
 | `scripts/slack_watch.py` | new messages in one channel: mentions, @channel, followed threads, other requests |
+| `scripts/plane_watch.py` | pilot mode: Todo -> In Queue, then one card at a time to the orchestrator |
+| `scripts/plane_board.py` | pilot mode: create the board, read cards, move them within the workflow |
 | `scripts/tmux_prompt.py` | types a prompt into a pane safely; `--check` tells whether the pane is ready |
 
-All three print `--help`. Credentials come from the environment or the credentials file
+All print `--help`. Credentials come from the environment or the credentials file
 (`--creds`, default `~/.config/ai-workflow/credentials`) and are never printed.
 
 ## Set up a watch
@@ -45,6 +47,32 @@ All three print `--help`. Credentials come from the environment or the credentia
    `--no-agent` runs the script without a model; its output goes to Telegram, and the scripts print
    only when they could not hand something over. Without Hermes, a launchd/systemd timer or cron
    running the same command works; route its output to `notify-approve/scripts/notify.py`.
+
+## Pilot mode: a Plane board
+
+One shared Plane workspace, one project per code repo, with the columns
+`Backlog, Todo, In Queue, In Progress, PR, UAT, Escalation, Done, Cancel`. A person puts a card in
+Todo; the watcher and the orchestrator move it from there. The scaffold writes `./board` in the work
+dir (= `plane_board.py` with this project's options).
+
+```bash
+./board setup --name "Widget"            # lists the project, columns and labels it would create
+./board setup --name "Widget" --apply    # creates them; never renames or deletes
+AIWF_MODE=pilot bash ~/.hermes/scripts/<slug>-plane-watch.sh --dry-run
+```
+
+- The job does nothing unless the project's `AIWF_MODE` is `pilot` (wiki and Slack jobs: `sky-team`);
+  change it with `ai-workflow-setup/scripts/switch.py`. To try a job early: `AIWF_MODE=pilot bash <job> --dry-run`.
+- No `--init`: the board itself says what is waiting. State only remembers what was handed over.
+- One card at a time: the next one goes out when nothing is In Progress or PR. Order: priority, then
+  oldest. UAT and Escalation do not block the queue.
+- A card still In Queue 30 minutes after hand-over (`--retry-after`) is handed over again, with a message.
+- A person moves a worked card to Cancel or Backlog, or deletes it -> the orchestrator is told to stop
+  and revert. Back to Todo -> it queues again and the inbox file says where it came from.
+- `move` refuses what only a person may do (Backlog, Todo, Cancel), Escalation without a question,
+  and Done without an approved release that names the card.
+- Everyone who can edit the project can start work by moving a card to Todo: keep membership tight.
+- `PLANE_API_URL` points both scripts at another server (self-hosted or a fake one in tests).
 
 ## How it behaves
 

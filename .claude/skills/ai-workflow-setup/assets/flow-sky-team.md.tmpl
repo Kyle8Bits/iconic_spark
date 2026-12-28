@@ -1,0 +1,19 @@
+## Flow for one request
+
+1. **Intake.** Read the inbox file the watcher pointed to. Write `<id>-common.md`: what is asked,
+   what you decided where it was ambiguous and why, open questions for the BA. Contradictions go
+   back to the source as a question; do not guess on business rules.
+2. **Prepare.** `git -C {{repo_dir}} fetch` then one worktree per agent from `origin/{{integration}}`
+   inside the work dir (`<id>-a/`). Test DB `{{db_container}}` up, migrations applied.
+3. **Build.** 1-2 agents with the `agent-workers` skill (`<id>-a-full.md` prompts, reports next to
+   the worktree). Always pass `--creds "{{creds}}"` to `run_worker.sh`: that file
+   says how agents reach the model (`AIWF_AUTH`). Two only when files split cleanly.
+4. **Check.** Review agent on the diff, then rerun everything yourself:
+{{tests}}
+5. **PR.** Push `feature/<id>`, PR into `{{integration}}`. Merge only when every CI check
+   ({{ci_checks}}) has reported green. CI red -> fix; red twice -> alert with `notify-approve`.
+6. **Deploy + QA.** {{deploy_check}}. QA on the deployed environment, with screenshots as evidence.
+7. **Report.** Result on the source (wiki child page or Slack thread), then one `notify.py` message:
+   what changed, PR, environment + commit, open questions.
+8. **Production** only on request and after `ask_approval.py` returned APPROVED for this exact
+   release id. Then release PR `{{integration}}` -> `{{production}}`, deploy, smoke test, report.

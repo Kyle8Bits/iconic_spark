@@ -1,0 +1,39 @@
+{
+  "slug": "example-pilot",
+  "display": "Example project (pilot)",
+  "mode": "pilot",
+  "repo": "acme/widget",
+  "workroot": "~/work",
+  "branches": {"integration": "uat", "production": "main"},
+  "sources": {
+    "plane": {"workspace": "<plane workspace slug>", "project": "WID", "every": "2m"}
+  },
+  "approver_slack_id": "<approver Slack member id>",
+  "notify_channel": "<project Slack channel id>",
+  "test_db": {"container": "example-pilot-pg", "image": "postgres:16", "port": 5441},
+  "tests": [
+    "python -m pytest tests/ -q",
+    "cd frontend && npx vitest run   # same Node version as CI",
+    "cd frontend && npx tsc -b && npm run build"
+  ],
+  "ci_checks": ["backend", "frontend", "docker build"],
+  "deploy": {
+    "platform": "render",
+    "uat": "<UAT service id> (branch uat, deploys when checks pass)",
+    "prod": "<PROD service id> (branch main)",
+    "check": "Platform API: latest deploy is live with the merge commit sha; then UAT smoke (page 200, new route 401 without auth)"
+  },
+  "keys": [
+    {"name": "PLANE_API_TOKEN", "store": "shared credentials or keychain plane-api-token", "for": "Plane board: watcher and ./board"},
+    {"name": "AIWF_LITELLM_KEY", "store": "projects/example-pilot.creds", "for": "agents, virtual key per project (spend per project)"},
+    {"name": "SLACK_NOTIFY_CHANNEL", "store": "projects/example-pilot.creds", "for": "reports and alerts"},
+    {"name": "render-api-key", "store": "keychain", "for": "deploy status checks"},
+    {"name": "example-pilot-uat-<role>", "store": "keychain", "for": "QA agent logins on UAT (seed accounts only)"},
+    {"name": "GitHub", "store": "gh auth (keyring)", "for": "push, PR, merge on the repo"}
+  ],
+  "rules": [
+    "Requests come only from the Plane board; answers and results go in comments on the card.",
+    "QA evidence: screenshots on UAT with a red box on the checked element.",
+    "Test data uses @example.test addresses; never real customer contacts."
+  ]
+}

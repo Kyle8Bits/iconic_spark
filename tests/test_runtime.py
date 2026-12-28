@@ -173,6 +173,13 @@ class TestRunWorker(Sandbox):
         creds.write_text("")
         self.assertIn("AIWF_LITELLM_KEY", self.sh("ai-workflow-setup", "check_prereqs.sh", "--creds", creds).stdout)
 
+    def test_check_prereqs_pilot_wants_plane_not_outline(self):
+        creds = self.tmp / "p.creds"
+        creds.write_text("AIWF_MODE=pilot\nPLANE_API_TOKEN=x\n")
+        out = self.sh("ai-workflow-setup", "check_prereqs.sh", "--creds", creds).stdout
+        self.assertRegex(out, r"SET +PLANE_API_TOKEN")
+        self.assertNotIn("OUTLINE", out)
+
     def test_dry_run(self):
         r = self.worker("--auth", "env", "--dry-run", check=0)
         self.assertIn("would run in", r.stdout)

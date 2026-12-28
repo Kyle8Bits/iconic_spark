@@ -1,6 +1,6 @@
 ---
 name: ai-workflow-setup
-description: Set up a new AI agent workflow for a project from the sample in this repo - BA request (wiki/Slack) -> watcher -> orchestrator Claude Code in tmux -> headless Claude agents (code, test, review) -> PR + CI/CD -> notify/approve on Telegram + Slack -> PROD - using a project profile and a scaffold script. Use this whenever someone wants to onboard a new project or repo onto the agent workflow, asks how to host/isolate a project, which skills/tools/MCP/keys it needs and where each key goes, wants to copy an existing project setup for another client, or says things like "setup workflow cho project mới", "dựng flow agent cho repo X", "người mới cần cài gì".
+description: Set up a new AI agent workflow for a project from the sample in this repo - request (wiki/Slack, or a Plane board in pilot mode) -> watcher -> orchestrator Claude Code in tmux -> headless Claude agents (code, test, review) -> PR + CI/CD -> notify/approve on Telegram + Slack -> PROD - using a project profile and a scaffold script. Use this whenever someone wants to onboard a new project or repo onto the agent workflow, asks how to host/isolate a project, which skills/tools/MCP/keys it needs and where each key goes, wants to copy an existing project setup for another client, or says things like "setup workflow cho project mới", "dựng flow agent cho repo X", "người mới cần cài gì".
 ---
 
 # AI workflow setup
@@ -17,6 +17,17 @@ Builds a project's workflow from the sample in this repo. Look at the diagrams i
 | Model | LiteLLM gateway, Opus, Sonnet | — | `references/keys-and-access.md` |
 | Delivery | Git, CI/CD, Deploy | — | the project repo |
 | Human | approver | Telegram | `notify-approve` |
+
+Two modes, set by `"mode"` in the profile:
+
+| Mode | Work comes from | Progress shows on |
+|---|---|---|
+| `sky-team` (default) | wiki pages and comments, Slack | wiki result page, Telegram/Slack |
+| `pilot` | a Plane board: cards a person put in Todo | the card's column and comments; needs a UAT branch |
+
+How agents reach the model is a second, independent switch (`AIWF_AUTH`: `litellm` or `subscription`).
+To see or change either one, use `scripts/switch.py` (never edit `"mode"` by hand on a scaffolded project);
+steps in `docs/MODES.md`, rules in `docs/specs/modes.md` at the repo root.
 
 What each component does and why: `references/components.md`.
 The setup pattern with a worked example, isolation and key placement:
@@ -43,16 +54,17 @@ write the host context and run `context_sync.sh` (`knowledge-base`), install the
 ### 2. Profile for the project
 
 A profile (JSON) holds everything that differs between projects. Start from the sample in
-`assets/profiles/` (`example` = wiki + UAT):
+`assets/profiles/` (`example` = sky-team: wiki + UAT, `example-pilot` = pilot: Plane + UAT):
 
 ```bash
 python3 scripts/detect_repo.py --repo ~/work/<repo> --slug <slug> --write   # draft from the repo itself
+# add --mode pilot when work comes from a Plane board
 ```
 It reads the git remote and branches, CI workflows (job names, test commands, Node/Python versions),
 render.yaml / vercel.json and the database image. Complete the draft from the repo's `CLAUDE.md`
 and docs: sources (wiki collection / Slack channel), deploy ids, keys (name, store, purpose), rules.
 Ask the person only for what the repo cannot tell you, in one message. (`--new <slug>` on the
-scaffold copies the `example` sample instead, for a repo that is not cloned yet.)
+scaffold copies a sample instead (also takes `--mode pilot`), for a repo that is not cloned yet.)
 
 ### 3. Scaffold
 
@@ -65,6 +77,9 @@ Creates the work dir beside the clone (`<repo>-wt/` with `CLAUDE.md`, `common.md
 names only (chmod 600), the recovery line, and Hermes wrappers; then prints the remaining commands
 (clone, test DB, watcher init, cron registration, tmux). It never overwrites without `--force` and
 never overwrites a creds file.
+
+Pilot mode also gets `./board` in the work dir. Run `./board setup --name "<name>"`, show the person
+what it would create in Plane, and add `--apply` once they agree.
 
 ### 4. Fill what only a person can
 
@@ -80,7 +95,7 @@ there is no FAIL.
 
 ### 6. Dry run one request end to end
 
-Post a tiny test request in the source and watch it go: watcher prompt -> orchestrator -> one agent
+Post a tiny test request in the source (pilot: a card in Todo) and watch it go: watcher prompt -> orchestrator -> one agent
 -> tests -> PR to the integration branch -> CI -> deploy -> notification. Stop before PROD. Put
 anything that needed a manual fix into the flow skill.
 
