@@ -65,6 +65,8 @@ page program restarts. It uses no model tokens, and closing it stops no session 
 It listens on 127.0.0.1 only and the link holds a key, because whoever opens the page can type into your sessions: do not
 share the link. From another computer: `ssh -N -L 8787:127.0.0.1:8787 <user>@<host>`, then open the link there.
 
+To set it up on another Mac, step by step: [`docs/DASHBOARD.md`](docs/DASHBOARD.md).
+
 ## Diagrams
 
 **1. Overview by zone** (orange = main component, white = supporting but not optional)
