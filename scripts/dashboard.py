@@ -2,16 +2,20 @@
 """Local control page: the machine, tmux sessions, repos on the kit, how agents reach the model.
 
   python3 scripts/dashboard.py [--port 8787]     run the page; it prints the link to open
-  python3 scripts/dashboard.py --link            print the link of the running page again
+  python3 scripts/dashboard.py --link            print the address of the running page again
+  python3 scripts/dashboard.py --set-password    choose the password, kept in .env of this folder
 
-- It listens on 127.0.0.1 only, and the link holds a key: other accounts of this machine can reach
-  the port but not the page. A new key is made at every start and kept in a file only you can read.
+- It listens on 127.0.0.1 only. Other accounts of this machine can reach the port, so the page asks for the
+  password. Without a password the link holds a key; a new key is made at every start and kept in a file
+  only you can read.
+- A browser stays signed in for 30 days, until the program restarts or the password changes.
 - Standard library only; it calls no model.
 - "Pick up cards" runs the project's watcher every 2 minutes while this program runs. It is off
   each time the program starts, so nothing begins to work (and use tokens) by surprise.
 - Closing this program stops nothing else: tmux sessions and agents go on.
 """
 import argparse
+import getpass
 import hmac
 import json
 import os
@@ -39,6 +43,8 @@ import switch  # noqa: E402
 import tmux_prompt  # noqa: E402
 
 PROFILES = Path(os.environ.get("AIWF_PROFILES", sp.ASSETS / "profiles"))
+ENV = Path(os.environ.get("AIWF_DASHBOARD_ENV", KIT / ".env"))
+PASSWORD, SHORTEST = "AIWF_DASHBOARD_PASSWORD", 8  # its name in .env, and the fewest characters
 WATCH_EVERY, BOARD_EVERY = 120, 45
 SHELLS = tmux_prompt.SHELLS
 KEYS = {"Enter", "Escape", "Up", "Down", "Left", "Right", "Tab", "BTab", "BSpace", "Space", "C-c"}
@@ -664,15 +670,90 @@ def public(data):
     return [public(x) for x in data] if isinstance(data, (list, tuple, set)) else data
 
 
-LOCKED = b"""<!doctype html><meta charset="utf-8"><title>Locked</title><link rel="icon" href="/logo.svg">
-<body style="background:#151313;color:#f4f4f4;font:18px/1.5 system-ui;padding:12vh 8vw"><h1>This page needs its link</h1>
-<p>On the machine that runs it, in the iconic_spark folder:</p><pre>python3 scripts/dashboard.py --link</pre>
-<p>Open the link it prints. The link changes each time the page program starts.</p>"""
+LOCKED = """<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Iconic Spark</title><link rel="icon" href="/logo.svg">
+<script>try{if(localStorage.theme=='light')document.documentElement.className='light'}catch(e){}</script>
+<style>:root{--bg:#14140f;--card:#24241e;--lift:#30302a;--line:#4a4a41;--text:#f5f5eb;--soft:#b9b9ad;color-scheme:dark}
+.light{--bg:#fff;--card:#f5f5eb;--lift:#fff;--line:#d2d2c8;--text:#14140f;--soft:#66665c;color-scheme:light}
+body{margin:0;min-height:100vh;display:grid;place-content:center;background:var(--bg);color:var(--text);font:15px/1.45 Inter,system-ui,sans-serif}
+main{box-sizing:border-box;width:min(400px,92vw);background:var(--card);border-radius:28px;padding:32px;display:grid;gap:18px}form{display:grid;gap:18px}
+h1{margin:0;font-size:32px;font-weight:500;letter-spacing:-.03em;line-height:1.1}p{margin:0;color:var(--soft)}pre{margin:0;white-space:pre-wrap}label{display:grid;gap:6px;font-weight:500}
+input{font:inherit;color:inherit;background:var(--lift);border:1px solid var(--line);border-radius:8px;padding:10px 13px}
+button{font:inherit;font-weight:500;background:#beff50;color:#14140f;border:0;border-radius:28px;padding:11px;cursor:pointer}button:disabled{opacity:.5}
+:focus-visible{outline:2px solid var(--text);outline-offset:2px}</style><main><img src="/logo.svg" width="44" height="44" alt="">%s</main></html>"""
+SIGN_IN = LOCKED % """<h1>Sign in</h1><form><input name="username" autocomplete="username" value="dashboard" hidden>
+<label>Password<input type="password" name="password" autocomplete="current-password" required autofocus></label>
+<button>Sign in</button><p role="alert"></p></form><script>
+const f=document.forms[0],b=f.querySelector('button'),say=f.querySelector('[role=alert]')
+f.onsubmit=async e=>{e.preventDefault();b.disabled=true;say.textContent=''
+try{const r=await fetch('/api/login',{method:'POST',headers:{'X-AIWF':'1'},body:JSON.stringify(Object.fromEntries(new FormData(f)))})
+if(r.ok)return location.reload();say.textContent=(await r.json()).error}catch(e){say.textContent='No answer. Is the page program or the tunnel still running?'}
+b.disabled=false;f.password.select()}</script>"""
+NO_PASSWORD = LOCKED % f"""<h1>This page needs its link</h1><p>On the machine that runs it, in the iconic_spark folder:</p><pre>scripts/dashboard.sh</pre>
+<p>Open the link it prints. To sign in with a password instead, run this once (at least {SHORTEST} characters):</p><pre>scripts/dashboard.sh password</pre>"""
+
+
+def password():
+    """The password from .env, or "" when there is none or it is too short to protect anything."""
+    try:
+        if ENV.stat().st_mode & 0o077:
+            ENV.chmod(0o600)
+        value = sp.setting(ENV, PASSWORD)
+    except (OSError, UnicodeDecodeError):
+        return ""
+    return value if len(value) >= SHORTEST else ""
+
+
+def set_password():
+    if sys.stdin.isatty():
+        new = getpass.getpass(f"New password for the page, at least {SHORTEST} characters: ")
+        if getpass.getpass("Again: ") != new:
+            sys.exit("the two are different; nothing was changed")
+    else:
+        new = sys.stdin.readline().rstrip("\n")
+    if len(new) < SHORTEST:
+        sys.exit(f"use at least {SHORTEST} characters; nothing was changed")
+    if new != new.strip().strip("'\"") or not new.isprintable():
+        sys.exit("do not start or end it with a space or a quote; nothing was changed")
+    lines = ENV.read_text(encoding="utf-8").splitlines() if ENV.is_file() else []
+    lines = [l for l in lines if not l.startswith(f"{PASSWORD}=")] + [f"{PASSWORD}={new}"]
+    part = ENV.with_name(".env.part")
+    part.unlink(missing_ok=True)
+    with os.fdopen(os.open(part, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8") as f:
+        f.write("\n".join(lines) + "\n")
+    part.replace(ENV)
+    print(f"saved in {ENV}; browsers that were signed in must sign in again")
+
+
+class Guard:
+    """Checks the password; after 5 wrong ones in a row nobody can try for a minute."""
+
+    def __init__(self):
+        self.lock, self.wrong, self.closed_until = threading.Lock(), 0, 0.0
+
+    def check(self, given):
+        with self.lock:
+            if time.monotonic() < self.closed_until:
+                return 429, "Too many wrong passwords. Wait a minute, then try again."
+            real = password()
+            if real and hmac.compare_digest(str(given).encode("utf-8", "replace"), real.encode()):
+                self.wrong = 0
+                return 200, ""
+            self.wrong += 1
+            if self.wrong >= 5:
+                self.wrong, self.closed_until = 0, time.monotonic() + 60
+            return 401, "Wrong password"
 
 
 def handler(control, port, key):
     hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
-    cookie = f"aiwf{port}"
+    cookie, guard = f"aiwf{port}", Guard()
+
+    def ticket():
+        """What a signed-in browser holds: useless after a restart or a new password."""
+        return hmac.new(key.encode(), password().encode(), "sha256").hexdigest()
+
+    def signing_in():
+        return "Set-Cookie", f"{cookie}={ticket()}; HttpOnly; SameSite=Strict; Path=/; Max-Age={30 * 86400}"
 
     class Handler(BaseHTTPRequestHandler):
         def reply(self, code, body, kind="application/json", *more):
@@ -691,18 +772,18 @@ def handler(control, port, key):
 
         def signed_in(self):
             pairs = (c.strip().partition("=") for c in (self.headers.get("Cookie") or "").split(";"))
-            return any(n == cookie and hmac.compare_digest(v.encode(), key.encode()) for n, _, v in pairs)
+            return any(n == cookie and hmac.compare_digest(v.encode(), ticket().encode()) for n, _, v in pairs)
 
         def do_GET(self):
             if not self.allowed():
                 return self.reply(403, {"error": "forbidden"})
             given = urllib.parse.parse_qs(self.path.partition("?")[2]).get("key", [""])[0]
             if self.path.startswith("/?key=") and hmac.compare_digest(given.encode(), key.encode()):
-                return self.reply(303, b"", "text/html", ("Location", "/"), ("Set-Cookie", f"{cookie}={key}; HttpOnly; SameSite=Strict; Path=/"))
-            if self.path in LOGO:  # also on the page that asks for the link
+                return self.reply(303, b"", "text/html", ("Location", "/"), signing_in())
+            if self.path in LOGO:  # also on the page that asks for the password
                 return self.reply(200, Path(__file__).with_name(self.path[1:]).read_bytes(), LOGO[self.path])
             if not self.signed_in():
-                return self.reply(401, {"error": "locked"}) if self.path.startswith("/api/") else self.reply(401, LOCKED, "text/html")
+                return self.reply(401, {"error": "locked"}) if self.path.startswith("/api/") else self.reply(401, (SIGN_IN if password() else NO_PASSWORD).encode(), "text/html")
             try:
                 if self.path == "/":
                     return self.reply(200, Path(__file__).with_name("dashboard_page.html").read_bytes(), "text/html")
@@ -723,10 +804,14 @@ def handler(control, port, key):
         def do_POST(self):
             if not self.allowed() or self.headers.get("X-AIWF") != "1":
                 return self.reply(403, {"error": "forbidden"})
-            if not self.signed_in():
+            entering = self.path == "/api/login"
+            if not entering and not self.signed_in():
                 return self.reply(401, {"error": "locked"})
             try:
                 body = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 20000)) or b"{}")
+                if entering:
+                    code, problem = guard.check(body.get("password") or "")
+                    return self.reply(code, {"error": problem}) if problem else self.reply(200, {"ok": True}, "application/json", signing_in())
                 self.reply(200, {"ok": True, **(control.act(self.path.replace("/api/", "", 1), body) or {})})
             except Refused as e:
                 self.reply(409, {"error": str(e)})
@@ -750,11 +835,15 @@ class Server(ThreadingHTTPServer):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--port", type=int, default=8787)
-    ap.add_argument("--link", action="store_true", help="print the link of the running page")
+    ap.add_argument("--link", action="store_true", help="print the address of the running page")
+    ap.add_argument("--set-password", action="store_true", help="choose the password of the page")
     a = ap.parse_args(argv)
     link_file = sp.CONFIG / "state" / f"dashboard-{a.port}.link"
+    plain = f"http://127.0.0.1:{a.port}"
+    if a.set_password:
+        return set_password()
     if a.link:
-        print(link_file.read_text().strip() if link_file.is_file() else f"no page was started on port {a.port}")
+        print(f"no page was started on port {a.port}" if not link_file.is_file() else plain if password() else link_file.read_text().strip())
         return 0
     if not shutil.which("tmux"):
         sys.exit("tmux is not installed")
@@ -768,7 +857,8 @@ def main(argv=None):
     link_file.unlink(missing_ok=True)
     with os.fdopen(os.open(link_file, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as f:
         f.write(f"http://127.0.0.1:{a.port}/?key={key}\n")
-    print(f"Open this link (it holds the key, do not share it):\n{link_file.read_text()}Ctrl+C closes the page; sessions and agents go on.", flush=True)
+    print((f"Open {plain} and sign in with your password.\n" if password() else
+           f"Open this link (it holds the key, do not share it):\n{link_file.read_text()}") + f"Ctrl+C closes the page; sessions and agents go on.", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

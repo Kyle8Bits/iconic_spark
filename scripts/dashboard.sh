@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Start the control page in the background (tmux session "dashboard") and print its link.
+# Start the control page in the background (tmux session "dashboard") and print its address.
 #
-#   scripts/dashboard.sh         start it if it is not running, then print the link
+#   scripts/dashboard.sh         start it if it is not running, then print the address
+#   scripts/dashboard.sh password    choose the password (kept in .env); without one the link changes at every start
 #   scripts/dashboard.sh stop    close the page; other sessions and agents go on
 #
 # AIWF_DASHBOARD_PORT changes the port (default 8787).
@@ -15,8 +16,9 @@ running() { tmux has-session -t "=dashboard" 2>/dev/null; }
 case "${1:-start}" in
   start) ;;
   stop) if running; then tmux kill-session -t "=dashboard"; echo "closed"; else echo "not running"; fi; exit 0 ;;
-  -h|--help) sed -n '2,7p' "$0"; exit 0 ;;
-  *) echo "unknown command $1 (start or stop)" >&2; exit 64 ;;
+  password) exec python3 "$HERE/dashboard.py" --set-password ;;
+  -h|--help) sed -n '2,8p' "$0"; exit 0 ;;
+  *) echo "unknown command $1 (start, password or stop)" >&2; exit 64 ;;
 esac
 
 if ! running; then
@@ -25,4 +27,4 @@ if ! running; then
   for _ in $(seq 50); do [ -s "$LINK" ] && break; sleep 0.2; done
 fi
 [ -s "$LINK" ] || { echo "the page did not start; see why with: python3 $HERE/dashboard.py --port $PORT" >&2; exit 1; }
-cat "$LINK"
+python3 "$HERE/dashboard.py" --port "$PORT" --link
