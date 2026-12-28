@@ -96,6 +96,7 @@ def main(argv=None):
     ap.add_argument("--repo", required=True)
     ap.add_argument("--slug")
     ap.add_argument("--write", action="store_true", help="write assets/profiles/<slug>.json (refuses to overwrite)")
+    ap.add_argument("--profiles-dir", default=str(PROFILES), help="where --write puts the file")
     ap.add_argument("--mode", choices=["sky-team", "pilot"], default="sky-team",
                     help="sky-team: work from wiki/Slack; pilot: work from a Plane board")
     ap.add_argument("--port", type=int, default=5450, help="test DB port for this project")
@@ -126,7 +127,7 @@ def main(argv=None):
         return 0
     if not a.slug:
         ap.error("--write needs --slug")
-    dst = PROFILES / f"{a.slug}.json"
+    dst = Path(a.profiles_dir) / f"{a.slug}.json"
     if dst.exists():
         sys.exit(f"{dst} exists; edit it instead")
     tests = wf["test_commands"] or ["<test command>"]
