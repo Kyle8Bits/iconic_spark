@@ -18,4 +18,4 @@ fake HTTP API standing in for Slack, Outline and Telegram (`AIWF_SLACK_API`, `OU
 | `test_setup.py` | scaffold for each sample profile (files, creds names only + 600, sessions line, wrappers, rerun keeps edits), `detect_repo.py`, `bootstrap.sh` |
 | `test_watchers.py` | Outline and Slack watchers: init, author / kind filters, seen state, dry run, creds lookup order, hand-over to a pane or keep pending; `tmux_prompt.py` pane states |
 | `test_notify_approve.py` | notify to Slack + Telegram, partial failure; approval ask, approver-only reactions, reject wins, user-token fallback |
-| `test_runtime.py` | `sessions_up.sh` full cycle (create, note id, resume, loop guard); LaunchAgent plist; `run_worker.sh` env and missing key; `wait_workers.sh` |
+| `test_runtime.py` | `sessions_up.sh` full cycle (create, note id, resume, loop guard); LaunchAgent plist; `run_worker.sh` env, missing key and subscription login; `wait_workers.sh` |

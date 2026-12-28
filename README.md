@@ -55,6 +55,7 @@ Cách lấy từng key, từng bước: [`keys-and-access.md`](.claude/skills/ai
 | Duyệt bằng reaction trên DM | `SLACK_USER_TOKEN` (`reactions:read`) | creds của project |
 | Notifier | `SLACK_NOTIFY_CHANNEL` · bot Telegram (Hermes) | creds của project · cấu hình Hermes |
 | Claude agent | `AIWF_LITELLM_URL`, `AIWF_OPUS_MODEL`, `AIWF_SONNET_MODEL` · `AIWF_LITELLM_KEY` (mỗi project một key) | dùng chung · creds của project |
+| Claude agent, không dùng LiteLLM | `AIWF_AUTH=subscription` (dùng đăng nhập Claude của máy, chung hạn mức với phiên điều phối) | dùng chung hoặc creds của project |
 | Deploy Render / Vercel | `render-api-key` · `vercel-token` | keychain |
 | QA trên UAT | `<slug>-uat-<role>` (chỉ tài khoản seed/test) | keychain |
 | Tài liệu Drive | `<SLUG>_DRIVE_SA_FILE` (đường dẫn file service account) | creds của project |
@@ -66,7 +67,7 @@ Cách lấy từng key, từng bước: [`keys-and-access.md`](.claude/skills/ai
 | Skill | Dùng khi | Script chính |
 |---|---|---|
 | `ai-workflow-setup` | dựng workflow cho project mới (**bắt đầu ở đây**) | `check_prereqs.sh`, `detect_repo.py`, `scaffold_project.py`, profile mẫu `example` |
-| `agent-workers` | giao việc cho 1–2 Claude agent headless | `run_worker.sh` (LiteLLM hoặc OAuth), `wait_workers.sh` |
+| `agent-workers` | giao việc cho 1–2 Claude agent headless | `run_worker.sh` (LiteLLM, subscription hoặc OAuth), `wait_workers.sh` |
 | `request-watcher` | tự bắt việc từ wiki / Slack, gõ prompt vào tmux | `outline_watch.py`, `slack_watch.py`, `tmux_prompt.py` |
 | `notify-approve` | báo cáo, alert, xin duyệt bằng reaction ✅/❌ | `notify.py`, `ask_approval.py`, `check_approvals.py` |
 | `session-recovery` | reboot xong tự dựng lại tmux + Claude Code | `sessions_up.sh`, `install_launchagent.sh` |
@@ -84,7 +85,7 @@ Repo không chứa secret nào, chỉ có tên key và nơi lưu.
 python3 -m unittest discover -s tests
 ```
 
-46 test, chỉ dùng thư viện chuẩn, chạy khoảng 40 giây. Mỗi test chạy trong một thư mục tạm, với HOME giả,
+50 test, chỉ dùng thư viện chuẩn, chạy khoảng 40 giây. Mỗi test chạy trong một thư mục tạm, với HOME giả,
 tmux server riêng và API Slack/Outline/Telegram giả, nên không đụng tới phiên đang chạy hay key thật.
 CI chạy lại cả bộ, cộng shellcheck, trên Linux và macOS ở mọi PR. Chi tiết: [`tests/README.md`](tests/README.md).
 

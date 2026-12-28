@@ -47,7 +47,7 @@ instead of editing a copy.
 | Skill | Sets up |
 |---|---|
 | `ai-workflow-setup` | the whole workflow for a new project (start here) |
-| `agent-workers` | headless Claude agents via LiteLLM or OAuth accounts |
+| `agent-workers` | headless Claude agents via LiteLLM, the Claude subscription login or OAuth accounts |
 | `request-watcher` | wiki/Slack polling that types prompts into tmux |
 | `notify-approve` | Telegram + Slack messages and reaction approvals |
 | `session-recovery` | tmux sessions back after reboot, health check every 5 min |
