@@ -18,6 +18,8 @@ class FakePlane:
         self.projects = [{"id": "p0", "identifier": "OTHER", "name": "Other"}]
         self.states, self.labels, self.items, self.comments, self.writes = [], [], {}, {}, []
         self.fail_patch = self.throttle = 0
+        self.gone = 404  # what a deleted card answers; the real Plane says 403
+        self.closed = set()  # cards that are listed but may not be read
         self.bad_auth = False
         if project:
             self.projects.append({"id": "p1", "identifier": "WID", "name": "Widget"})
@@ -96,8 +98,8 @@ class FakePlane:
             return [{k: v for k, v in x.items() if k != "description_html"}
                     for x in self.items.values() if x["state_id"] in wanted]
         item = next((x for x in self.items.values() if rest[1] in (x["id"], x["identifier"])), None)
-        if not item:
-            return None
+        if not item or item["id"] in self.closed:
+            return self.gone
         if len(rest) == 3:
             mine = self.comments.setdefault(item["id"], [])
             if method == "POST":
@@ -345,6 +347,22 @@ class TestPlaneWatch(PlaneCase):
         self.assertEqual(self.typed("[plane-watch] WID-3"), 0, "clean up before the next card")
         self.watch()
         self.assertEqual(self.typed("[plane-watch] WID-3"), 1)
+
+    def test_deleted_card_that_answers_403_does_not_block_the_next(self):
+        self.pane()
+        self.plane.gone = 403
+        self.plane.add(1, "Escalation")
+        self.watch()
+        self.plane.put(1, "Backlog")
+        self.plane.closed = {"i1"}
+        self.assertIn("HTTP 403", self.watch(check=1).stderr, "still listed: the token lost access, the card is not deleted")
+        self.assertEqual(self.typed("[plane-watch] WID-1"), 0)
+        del self.plane.items[1]
+        self.plane.add(2)
+        self.watch()
+        self.assertEqual(self.typed("[plane-watch] WID-1"), 1, "told to stop")
+        self.watch()
+        self.assertEqual(self.typed("[plane-watch] WID-2"), 1)
 
 
 if __name__ == "__main__":

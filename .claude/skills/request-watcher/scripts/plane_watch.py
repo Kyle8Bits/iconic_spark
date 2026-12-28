@@ -62,6 +62,10 @@ class Watch:
         self.state["warned"] = reason if code else None
         return code == 0
 
+    def gone(self, cid, status):
+        """Plane answers 404 or 403 for a deleted card; with 403 the full list tells it from a lost permission."""
+        return status == 404 or status == 403 and all(x["id"] != cid for x in self.b.listing(self.b.path("work-items/")))
+
     def pulled(self, live):
         """Cards an agent had that are no longer in a live column. True when a stop prompt was due."""
         handed = (self.state.get("handed") or {}).get("id")
@@ -71,7 +75,7 @@ class Watch:
             try:
                 now = self.columns.get(self.b.card(cid)["state_id"], "?")
             except pb.PlaneError as e:
-                if e.status != 404:
+                if not self.gone(cid, e.status):
                     raise
                 now = None
             what = {None: "deleted", "Cancel": "cancelled", "Backlog": "moved back to Backlog"}.get(now)
