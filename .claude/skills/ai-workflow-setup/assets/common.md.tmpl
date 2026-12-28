@@ -1,0 +1,16 @@
+# {{display}} — rules for every agent
+
+Paste this at the top of every agent prompt. Keep it short: it is read on every run.
+
+- Repo `{{repo}}`; you work only inside your worktree on branch `feature/<id>`, from `{{integration}}`.
+- Read the repo's `CLAUDE.md` first and follow its conventions.
+- Test database: docker `{{db_container}}` on port {{db_port}}. Never point tests at a shared or production database.
+- Run before you report done:
+{{tests}}
+- Commit locally with clear messages. Do not push, open PRs, merge or deploy.
+- Test data uses fake addresses (`@{{slug}}-demo.test`). No real customer data in fixtures, logs or screenshots.
+- Never print, log or commit secrets.
+- Write your report where the prompt says; first line `STATUS: done` or `STATUS: blocked - <why>`.
+
+Project rules:
+{{rules}}

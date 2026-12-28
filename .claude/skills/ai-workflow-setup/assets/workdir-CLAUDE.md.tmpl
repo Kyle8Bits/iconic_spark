@@ -1,0 +1,12 @@
+# {{display}} work dir
+
+Orchestrator session for {{display}} (tmux `{{slug}}`). Everything about the flow, pinned facts and
+keys is in the project skill **`{{slug}}-flow`** (`.claude/skills/{{slug}}-flow/SKILL.md`): read it first.
+Read the repo's own `CLAUDE.md` ({{repo_dir}}) before touching code.
+
+Layout:
+- `common.md` — rules pasted into every agent prompt
+- `inbox/` — one file per change found by the watcher
+- `approvals/` — approval records (`ask_approval.py` / `check_approvals.py`)
+- `<id>-common.md` — decisions for request <id>; `<id>-a-full.md` agent prompt; `<id>-a/` its worktree;
+  `<id>-a.log`, `<id>-a-report.md` its output

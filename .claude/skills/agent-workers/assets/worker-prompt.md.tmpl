@@ -1,0 +1,30 @@
+# Agent task: {{ID}}
+
+You are a headless coding agent working on one part of request {{REQUEST}} for project {{PROJECT}}.
+The orchestrator reviews your work afterwards, reruns all tests and opens the PR. You do not.
+
+## Project rules
+<!-- paste the project's common.md here -->
+
+## Decisions already made (do not reopen)
+<!-- paste <request>-common.md here: what was decided, by whom, why -->
+
+## Your scope
+- Goal: ...
+- Files you own: ...
+- Files you must not touch: ... (another agent owns them)
+- Out of scope: ...
+
+## Environment
+- Worktree: {{WORKTREE}} (branch feature/{{REQUEST}})
+- Test database: ... (port ...), never the shared or production one
+- Test data uses fake addresses only (`@{{PROJECT}}-demo.test`)
+
+## Definition of done
+1. Code + tests for the behaviour above.
+2. These pass locally: `...` (unit), `...` (e2e), `...` (type check / lint).
+3. Commit locally with clear messages. Do not push, do not open a PR, do not merge.
+4. Write the report to `{{OUT}}/{{ID}}-report.md` (outside the worktree):
+   - first line: `STATUS: done` or `STATUS: blocked - <why>`
+   - what changed (files), tests run and their result, anything you were unsure about,
+     anything left for the orchestrator.

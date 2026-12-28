@@ -1,0 +1,36 @@
+# Host context: <host name>
+
+Imported into every Claude Code session on this host (and copied into Codex/Gemini global files by
+context_sync.sh). Names and locations only: never put a secret value here.
+
+## Machine
+- Role: always-on agent host for <team>. Reach it via Tailscale `<tailscale ip / name>`; people attach
+  with `mosh <host> -- tmux new -A -s <session>`.
+- Workspace: `~/work` (map in `~/work/CLAUDE.md`).
+
+## Sessions (tmux) — kept alive by session-recovery (`~/.config/ai-workflow/sessions.conf`)
+| Session | Work dir | Project skill |
+|---|---|---|
+| `<slug>` | `~/work/<repo>-wt` | `<slug>-flow` |
+
+## Scheduled jobs
+| Job | Every | Does |
+|---|---|---|
+| `<slug>-wiki-watch` | 10m | wiki changes -> inbox + prompt into `<slug>:0.0` |
+| `<slug>-approvals` | 5m | approval reactions -> prompt |
+| LaunchAgent `dev.ai-workflow.sessions-up` | 5m + login | recreate tmux sessions |
+
+## Services
+| Service | Where | Notes |
+|---|---|---|
+| LiteLLM gateway | `<url>` | agents use a virtual key per project |
+| Wiki | `<url>` | API key in credentials |
+
+## Where keys live (names only)
+- Credentials files: `~/.config/ai-workflow/credentials` (shared), `~/.config/ai-workflow/projects/<slug>.creds`
+- Keychain: `render-api-key`, `vercel-token`, `<slug>-uat-<role>`
+- GitHub: `gh auth` (works inside tmux/GUI session only)
+
+## Rules for every session on this host
+- PROD only after a recorded approval. Agents commit locally only.
+- Never print secrets; refer to keys by name.

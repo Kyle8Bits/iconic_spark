@@ -1,0 +1,6 @@
+# name|workdir|command[|config_dir]     (lines starting with # are ignored)
+# command runs in the session's first pane, typed into an interactive shell, so shell functions work.
+# "{resume}" becomes "--resume <id>" of the conversation the session had while healthy (read from
+# <config_dir>/sessions/<pid>.json; config_dir defaults to ~/.claude), or "--continue" when unknown.
+example|~/work/widget-wt|claude {resume}
+other|~/work/other-repo-wt|cla_ext --here {resume}|~/.claude-ext

@@ -1,0 +1,39 @@
+{
+  "slug": "example",
+  "display": "Example project",
+  "repo": "acme/widget",
+  "workroot": "~/work",
+  "branches": {"integration": "uat", "production": "main"},
+  "sources": {
+    "wiki": {"collection": "<wiki collection id>", "authors": ["<BA name>"], "every": "10m"},
+    "slack": null
+  },
+  "approver_slack_id": "<approver Slack member id>",
+  "notify_channel": "<project Slack channel id>",
+  "test_db": {"container": "example-pg", "image": "postgres:16", "port": 5440},
+  "tests": [
+    "python -m pytest tests/ -q",
+    "cd frontend && npx vitest run   # same Node version as CI",
+    "cd frontend && npx tsc -b && npm run build"
+  ],
+  "ci_checks": ["backend", "frontend", "docker build"],
+  "deploy": {
+    "platform": "render",
+    "uat": "<UAT service id> (branch uat, deploys when checks pass)",
+    "prod": "<PROD service id> (branch main)",
+    "check": "Platform API: latest deploy is live with the merge commit sha; then UAT smoke (page 200, new route 401 without auth)"
+  },
+  "keys": [
+    {"name": "OUTLINE_URL, OUTLINE_API_KEY", "store": "shared credentials", "for": "wiki watch + result pages"},
+    {"name": "AIWF_LITELLM_KEY", "store": "projects/example.creds", "for": "agents, virtual key per project (spend per project)"},
+    {"name": "SLACK_NOTIFY_CHANNEL", "store": "projects/example.creds", "for": "reports and alerts"},
+    {"name": "render-api-key", "store": "keychain", "for": "deploy status checks"},
+    {"name": "example-uat-<role>", "store": "keychain", "for": "QA agent logins on UAT (seed accounts only)"},
+    {"name": "GitHub", "store": "gh auth (keyring)", "for": "push, PR, merge on the repo"}
+  ],
+  "rules": [
+    "Requests come only from wiki pages/comments of the BA; the result page is a direct child of the request page.",
+    "QA evidence: screenshots on UAT with a red box on the checked element.",
+    "Test data uses @example.test addresses; never real customer contacts."
+  ]
+}
