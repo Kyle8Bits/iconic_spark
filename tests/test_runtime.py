@@ -102,8 +102,9 @@ class TestRunWorker(Sandbox):
         bin_dir = self.tmp / "bin"
         bin_dir.mkdir()
         fake = bin_dir / "claude"
-        fake.write_text("#!/bin/sh\n{ echo \"ARGS $*\"; echo \"CWD $(pwd)\";"
+        fake.write_text("#!/bin/sh\n[ \"$1 $2\" = 'auth status' ] && exit ${FAKE_LOGIN_RC:-0}\n{ echo \"ARGS $*\"; echo \"CWD $(pwd)\";"
                         " echo \"BASE=$ANTHROPIC_BASE_URL\"; [ -n \"$ANTHROPIC_AUTH_TOKEN\" ] && echo TOKEN_SET;"
+                        " [ -n \"$ANTHROPIC_API_KEY$CLAUDE_CODE_OAUTH_TOKEN\" ] && echo OTHER_KEY_SET;"
                         " echo \"OPUS=$ANTHROPIC_DEFAULT_OPUS_MODEL\"; } > \"$FAKE_OUT\"\n")
         fake.chmod(fake.stat().st_mode | stat.S_IXUSR)
         self.out = self.tmp / "fake.out"
@@ -133,6 +134,44 @@ class TestRunWorker(Sandbox):
         self.assertIn("TOKEN_SET", got)
         self.assertIn("OPUS=opus-x", got)
         self.assertNotIn("sk-test", r.stdout + r.stderr)
+
+    # a gateway or key inherited from the shell must not reach a subscription agent
+    INHERITED = {"ANTHROPIC_BASE_URL": "http://gw.example", "ANTHROPIC_AUTH_TOKEN": "sk-a", "ANTHROPIC_API_KEY": "sk-b",
+                 "CLAUDE_CODE_OAUTH_TOKEN": "sk-c", "ANTHROPIC_DEFAULT_OPUS_MODEL": "opus-x"}
+
+    def assert_subscription_run(self, *args):
+        self.worker(*args, env=self.INHERITED, check=0)
+        self.wait_for(lambda: self.out.exists() and "OPUS=" in self.out.read_text(), what="fake claude output")
+        got = self.out.read_text()
+        self.assertIn("-p do the thing --model opus", got)
+        self.assertIn("BASE=\n", got)
+        self.assertIn("OPUS=\n", got)
+        self.assertNotIn("TOKEN_SET", got)
+        self.assertNotIn("OTHER_KEY_SET", got)
+
+    def test_subscription_uses_machine_login(self):
+        self.assert_subscription_run("--auth", "subscription", "--creds", self.tmp / "none")
+
+    def test_subscription_as_default_from_creds(self):
+        creds = self.tmp / "p.creds"
+        creds.write_text("AIWF_AUTH=subscription\n")
+        self.assert_subscription_run("--creds", creds)
+
+    def test_subscription_without_login_exits_78(self):
+        r = self.worker("--auth", "subscription", env={"FAKE_LOGIN_RC": "1"})
+        self.assertEqual(r.returncode, 78)
+        self.assertIn("claude auth login", r.stderr)
+        self.assertFalse(self.out.exists())
+
+    def test_check_prereqs_subscription_needs_no_gateway_keys(self):
+        creds = self.tmp / "p.creds"
+        creds.write_text("AIWF_AUTH=subscription\n")
+        r = self.sh("ai-workflow-setup", "check_prereqs.sh", "--creds", creds)
+        self.assertIn("claude login", r.stdout)
+        self.assertNotIn("AIWF_LITELLM", r.stdout)
+        self.assertIn("SLACK_BOT_TOKEN", r.stdout)
+        creds.write_text("")
+        self.assertIn("AIWF_LITELLM_KEY", self.sh("ai-workflow-setup", "check_prereqs.sh", "--creds", creds).stdout)
 
     def test_dry_run(self):
         r = self.worker("--auth", "env", "--dry-run", check=0)

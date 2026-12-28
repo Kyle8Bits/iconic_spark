@@ -4,6 +4,8 @@
 #   check_prereqs.sh [--creds file[:file]] [--keys A,B,...] [--keychain name,name] [--project slug]
 #
 # --project example  = --creds ~/.config/ai-workflow/projects/example.creds:~/.config/ai-workflow/credentials
+# With AIWF_AUTH=subscription (env or creds file) the AIWF_* gateway keys are not required; the Claude
+# login of this machine is checked instead.
 # Exit 1 when something REQUIRED is missing. Run it inside the tmux session the agents use: on macOS
 # the login keychain (gh, keychain tokens) is often locked over a plain SSH login.
 set -uo pipefail
@@ -17,7 +19,7 @@ while [ $# -gt 0 ]; do
     --keys) KEYS=$2; shift 2 ;;
     --keychain) KEYCHAIN=$2; shift 2 ;;
     --project) CREDS="$HOME/.config/ai-workflow/projects/$2.creds:$HOME/.config/ai-workflow/credentials"; shift 2 ;;
-    -h|--help) sed -n '2,9p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,10p' "$0"; exit 0 ;;
     *) echo "unknown option $1" >&2; exit 64 ;;
   esac
 done
@@ -35,6 +37,22 @@ done
 if command -v node >/dev/null; then
   major=$(node -v | sed 's/^v//; s/\..*//')
   [ "$major" = 22 ] || row warn "node $major" "CI uses Node 22: frontend tests may differ"
+fi
+
+auth=${AIWF_AUTH:-}
+if [ -z "$auth" ]; then
+  OLDIFS=$IFS; IFS=:
+  for f in $CREDS; do
+    f=${f/#\~/$HOME}
+    [ -f "$f" ] && auth=$(grep -E '^AIWF_AUTH=' "$f" | tail -1 | cut -d= -f2- | tr -d "\"'")
+    [ -n "$auth" ] && break
+  done
+  IFS=$OLDIFS
+fi
+if [ "$auth" = subscription ]; then
+  KEYS=$(echo "$KEYS" | tr ',' '\n' | grep -vE '^AIWF_(LITELLM_URL|LITELLM_KEY|OPUS_MODEL|SONNET_MODEL)$' | tr '\n' ',')
+  echo "Claude agents (AIWF_AUTH=subscription)"
+  if claude auth status >/dev/null 2>&1 < /dev/null; then row ok "claude login" ""; else row MISSING "claude login" "REQUIRED: claude auth login"; bad=1; fi
 fi
 
 echo "GitHub"

@@ -59,8 +59,9 @@ everything. See `agent-workers`.
 switching, spend tracking and key rotation happen in one place instead of on every machine.
 Claude Code talks to it through `ANTHROPIC_BASE_URL` + `ANTHROPIC_AUTH_TOKEN`; the model aliases
 `opus` and `sonnet` map to `ANTHROPIC_DEFAULT_OPUS_MODEL` / `ANTHROPIC_DEFAULT_SONNET_MODEL`.
-Without a gateway, each agent uses its own
-Claude account (OAuth token in the macOS keychain); `agent-workers` supports both.
+Without a gateway, agents use the machine's own Claude login (`AIWF_AUTH=subscription`, shares the
+orchestrator's usage limit) or a separate account each (OAuth token in the macOS keychain);
+`agent-workers` supports all three.
 
 **Opus / Sonnet.** Opus for orchestration, code and anything needing judgment; Sonnet for cheaper
 passes (summaries, simple QA, the watcher's own parsing if it uses a model).

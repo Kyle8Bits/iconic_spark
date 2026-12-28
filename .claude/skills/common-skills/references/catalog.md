@@ -8,7 +8,7 @@ skills are added.
 | Skill | Purpose |
 |---|---|
 | `ai-workflow-setup` | bootstrap a project: prerequisites, scaffold from a profile, wire watcher/notify/recovery |
-| `agent-workers` | headless Claude agents: prompt template, launch via LiteLLM or OAuth, wait, review |
+| `agent-workers` | headless Claude agents: prompt template, launch via LiteLLM, subscription login or OAuth, wait, review |
 | `request-watcher` | Outline / Slack polling -> inbox file + prompt into the tmux pane |
 | `notify-approve` | Telegram + Slack messages, reaction approvals |
 | `session-recovery` | tmux + Claude Code back after reboot, LaunchAgent every 5 min |

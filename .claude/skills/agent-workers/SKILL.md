@@ -1,6 +1,6 @@
 ---
 name: agent-workers
-description: Launch and supervise headless Claude Code agents (claude -p) for one request - write the agent prompt, run 1-2 agents in their own worktree through the LiteLLM key pool or an OAuth account, wait for them, read their reports, then verify and review before a PR. Use this whenever the orchestrator needs to hand coding work to background agents, when someone asks how the "Claude agent" step works, how many agents to run, how quota/key switching works for agents, or says "spawn worker", "chạy agent headless", "chia việc cho 2 agent".
+description: Launch and supervise headless Claude Code agents (claude -p) for one request - write the agent prompt, run 1-2 agents in their own worktree through the LiteLLM key pool, the machine's Claude subscription login or an OAuth token, wait for them, read their reports, then verify and review before a PR. Use this whenever the orchestrator needs to hand coding work to background agents, when someone asks how the "Claude agent" step works, how many agents to run, how quota/key switching works for agents, or says "spawn worker", "chạy agent headless", "chia việc cho 2 agent".
 ---
 
 # Agent workers
@@ -31,9 +31,13 @@ scripts/run_worker.sh --id CR42-b --worktree CR42-b --prompt CR42-b-full.md
 scripts/wait_workers.sh --out . --ids CR42-a,CR42-b --timeout 120m
 ```
 
-- Auth defaults to `--auth litellm`: `ANTHROPIC_BASE_URL` / `ANTHROPIC_AUTH_TOKEN` and the
+- Auth defaults to `AIWF_AUTH` from the env or credentials files, else `--auth litellm`: `ANTHROPIC_BASE_URL` / `ANTHROPIC_AUTH_TOKEN` and the
   `opus`/`sonnet` model names come from the credentials files (`AIWF_CREDS`, project file first).
   Quota and key switching happen in the gateway, so the agent never needs to know which key it used.
+- `--auth subscription` uses the Claude login of this machine, the same account as the orchestrator:
+  no gateway, key or token to set up. Agents and orchestrator share one usage limit, so prefer one
+  agent at a time and Sonnet for reviews; when the limit is hit, everything on that account stops
+  until it resets. To make it the default, put `AIWF_AUTH=subscription` in the credentials file.
 - `--auth keychain:<service>` uses a Claude OAuth token from the macOS keychain instead (the setup
   before the gateway). Give each account its own `--config-dir` so sessions do not mix.
 - Output, next to the worktree (not inside it): `<id>.log`, `<id>.pid`, and the report the prompt

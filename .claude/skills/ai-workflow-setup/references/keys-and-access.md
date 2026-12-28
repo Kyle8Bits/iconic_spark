@@ -32,8 +32,9 @@ The AI checks with `check_prereqs.sh`, which prints only SET / MISSING.
 | Approvals by DM reaction | `SLACK_USER_TOKEN` (`xoxp-`) | `reactions:read`, `im:history` of the approver | project creds | approvals via DM |
 | Notifier (Slack) | `SLACK_NOTIFY_CHANNEL` | channel id (not secret) | project creds | always |
 | Notifier (Telegram) | Hermes bot, or `TELEGRAM_BOT_TOKEN` + `TELEGRAM_CHAT_ID` | bot can message the approver/group | Hermes config / shared credentials | always |
-| Claude agents (model calls) | `AIWF_LITELLM_URL`, `AIWF_OPUS_MODEL`, `AIWF_SONNET_MODEL` | — | shared credentials | always |
-| | `AIWF_LITELLM_KEY` | virtual key, one per project, budget + model allowlist | project creds | always |
+| Claude agents (model calls) | `AIWF_AUTH` | `litellm` (default) or `subscription`; not secret | shared or project creds | agents use the Claude subscription |
+| | `AIWF_LITELLM_URL`, `AIWF_OPUS_MODEL`, `AIWF_SONNET_MODEL` | — | shared credentials | `litellm` |
+| | `AIWF_LITELLM_KEY` | virtual key, one per project, budget + model allowlist | project creds | `litellm` |
 | | `claude-oauth-<account>` (fallback) | Claude subscription token | keychain | only without LiteLLM |
 | Deploy check / deploy (Render) | `render-api-key` | account API key (read deploys; trigger deploys if autoDeploy is off) | keychain | deploys to Render |
 | Deploy (Vercel) | `vercel-token` | token scoped to the team that owns the project | keychain | deploys to Vercel |
@@ -74,7 +75,11 @@ Virtual Keys -> Create) or the `/key/generate` API with the master key. Hand the
 that leaves no trace (the admin types it into the project creds file, or a one-time secret link).
 `AIWF_OPUS_MODEL` / `AIWF_SONNET_MODEL` are the model names the gateway exposes.
 
-**Claude OAuth token** (fallback only). `claude setup-token` on a machine with a browser, log in
+**Claude subscription** (no gateway). `claude auth login` once on the host, then put
+`AIWF_AUTH=subscription` in the shared or project credentials file. Nothing else to store; agents
+share the usage limit of that account with the orchestrator.
+
+**Claude OAuth token** (fallback only, a separate account per agent). `claude setup-token` on a machine with a browser, log in
 with the subscription account, copy the token, store it in the keychain as `claude-oauth-<account>`.
 
 **Render.** dashboard.render.com -> avatar -> Account Settings -> API Keys -> Create API Key ->
