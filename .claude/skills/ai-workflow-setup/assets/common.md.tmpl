@@ -4,7 +4,8 @@ Paste this at the top of every agent prompt. Keep it short: it is read on every 
 
 - Repo `{{repo}}`; you work only inside your worktree on branch `feature/<id>`, from `{{integration}}`.
 - Read the repo's `CLAUDE.md` first and follow its conventions.
-- Test database: docker `{{db_container}}` on port {{db_port}}. Never point tests at a shared or production database.
+{{#db}}- Test database: docker `{{db_container}}` on port {{db_port}}.
+{{/db}}- Never point tests at a shared or production database.
 - Run before you report done:
 {{tests}}
 - Commit locally with clear messages. Do not push, open PRs, merge or deploy.

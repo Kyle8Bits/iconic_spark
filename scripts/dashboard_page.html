@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IconicSpark</title>
+<link rel="icon" href="/logo.svg" type="image/svg+xml">
+<link rel="alternate icon" href="/logo.png" type="image/png">
+<link rel="apple-touch-icon" href="/logo.png">
+<script>try{if(localStorage.theme=='light')document.documentElement.dataset.theme='light'}catch(e){}</script>
+<style>
+@font-face{font-family:Inter;font-weight:400 500;src:url(/fonts/inter-latin.woff2) format("woff2")}
+@font-face{font-family:Inter;font-weight:400 500;src:url(/fonts/inter-vietnamese.woff2) format("woff2");unicode-range:U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB}
+/* Lime leads: what waits for you, what is chosen, the main action, and memory. Three quiet tints help to tell things apart:
+   peach = work going on and CPU, sky = tmux and disk, lilac = SSH. Layers differ by tone, never by shadow. */
+:root{--sky:#a8dcff;--lilac:#d3c2ff;--peach:#ffc999;--lime:#beff50;--on-lime:#14140f;--term:#14140f;--term-text:#e4e4d8}
+[data-theme=dark]{--bg:#14140f;--card:#24241e;--lift:#30302a;--line:#4a4a41;--text:#f5f5eb;--soft:#b9b9ad;--isle:#f5f5eb;--on-isle:#14140f;--term:#0b0b07;--mem:#beff50;--cpu:#ffc999;--hot:#ff8f7a;color-scheme:dark}
+[data-theme=light]{--bg:#fff;--card:#f5f5eb;--lift:#fff;--line:#d2d2c8;--text:#14140f;--soft:#66665c;--isle:#30302a;--on-isle:#f5f5eb;--mem:#84c70a;--cpu:#ee8f45;--hot:#d9482f;color-scheme:light}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{height:100%}body{margin:0;background:var(--bg);color:var(--text);font:400 15px/1.45 Inter,system-ui,sans-serif;display:grid;grid-template-columns:216px minmax(0,1fr);overflow:hidden}
+button,input,select{font:inherit;color:inherit}h1,h2,h3,p,ul{margin:0;padding:0}ul{list-style:none}
+h1,.big{font-weight:500;letter-spacing:-.03em;line-height:1}h1{font-size:40px}.big{font-size:clamp(34px,4vw,60px)}h2{font-size:20px;font-weight:500;line-height:1.2;letter-spacing:-.015em}h3{font-size:14px;font-weight:500}
+.soft{color:var(--soft)}.small{font-size:13px}.cut{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.grow{flex:1;min-width:0}
+.row{display:flex;align-items:center;gap:10px}.wrap{flex-wrap:wrap}.num{font-variant-numeric:tabular-nums}
+:focus-visible{outline:2px solid var(--text);outline-offset:2px}
+.k{background:var(--card);border-radius:28px;min-width:0}
+.lime{background:var(--lime);color:var(--on-lime)}.lime .soft{color:inherit}.sky{background:var(--sky)}.lilac{background:var(--lilac)}.peach{background:var(--peach)}:is(.sky,.lilac,.peach){color:var(--on-lime)}:is(.sky,.lilac,.peach) .soft{color:inherit}.isle{background:var(--isle);color:var(--on-isle)}.isle .soft{color:inherit;opacity:.8}
+.b{border:1px solid var(--line);background:none;border-radius:28px;padding:8px 18px;font-weight:500;cursor:pointer;white-space:nowrap}
+.b:hover:not(:disabled){border-color:var(--text)}.b:disabled{opacity:.45;cursor:default}
+.b.main{background:var(--lime);border-color:var(--lime);color:var(--on-lime)}.b.main:hover:not(:disabled){background:var(--text);border-color:var(--text);color:var(--bg)}
+.b.red{border-color:transparent;padding-inline:10px;color:var(--soft)}.b.red:hover:not(:disabled){color:var(--text);border-color:transparent;text-decoration:underline;text-underline-offset:4px}.b.sm{padding:4px 13px;font-size:14px}
+#yes.red{background:var(--text);color:var(--bg);padding-inline:18px}#yes.red:hover{color:var(--bg);text-decoration:none;opacity:.85}
+/* sidebar */
+#side{border-right:1px solid var(--line);display:flex;flex-direction:column;gap:30px;padding:26px 16px 20px;min-height:0}
+#brand svg{width:32px;height:32px;flex:none}#brand{display:flex;align-items:center;gap:10px;font-size:22px;font-weight:500;letter-spacing:-.03em;padding:0 10px}
+nav{display:grid;gap:4px}nav a{display:flex;align-items:center;color:var(--soft);text-decoration:none;padding:9px 14px;font-weight:500;border-radius:9999px}
+nav a:hover{color:var(--text)}nav a[aria-current]{background:var(--card);color:var(--text)}
+.count{margin-left:auto;background:var(--lime);color:var(--on-lime);font-size:13px;line-height:22px;min-width:22px;text-align:center;border-radius:9999px;padding:0 6px}
+#mini{margin-top:auto;display:grid;gap:14px;color:inherit;text-decoration:none;font-size:14px;padding:0 14px}
+.bar{height:6px;border-radius:9999px;background:var(--line);margin-top:6px;overflow:hidden}.bar i{display:block;height:100%;border-radius:9999px;background:var(--text);transition:width .4s}.bar.mem i{background:var(--mem)}.bar.cpu i{background:var(--cpu)}.bar.hot i{background:var(--hot)}
+#foot{display:grid;gap:8px;justify-items:start;padding:0 14px}
+/* every page fills the window */
+main{height:100vh;min-height:0;min-width:0}#wall,#detail,#page>div{height:100%;display:flex;flex-direction:column;gap:18px;padding:24px 20px 20px;min-height:0;overflow:auto}
+.head{display:flex;flex-wrap:wrap;align-items:center;gap:14px;flex:none;padding-left:4px}.head p{margin-top:8px}
+.seg{display:flex;border:1px solid var(--line);border-radius:9999px;padding:3px}.seg button{border:0;background:none;color:var(--soft);padding:5px 15px;font-weight:500;cursor:pointer;white-space:nowrap;border-radius:9999px}.seg button[aria-pressed=true]{background:var(--text);color:var(--bg)}.seg button:hover:not([aria-pressed=true]){color:var(--text)}
+.rows{flex:1;display:flex;flex-direction:column;gap:14px;min-height:0}:is(#page,#wall) .rows{flex:1 0 auto}#wall .quiet{flex:none}.t{padding:20px 24px;display:flex;flex-direction:column;gap:12px}.t .big{font-size:clamp(30px,3.2vw,48px)}.t.off{background:none;box-shadow:inset 0 0 0 1.5px var(--line);color:var(--soft)}.t .row:last-child{margin-top:auto}.sums{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;flex:none}.sum{padding:16px 24px;display:grid;gap:6px}.sum .big{font-size:clamp(32px,3.2vw,50px)}.grid{flex:1 0 auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,minmax(190px,1fr));gap:14px}.tools{display:flex;flex-wrap:wrap;gap:14px}.search{flex:1 1 240px;width:auto;min-width:0;-webkit-appearance:none;appearance:none}.pager{flex:none;display:flex;justify-content:center;align-items:center;gap:12px}.line{flex:1 0 auto;display:flex;gap:14px;min-height:250px}.line>*{flex:1 1 0;min-width:0}
+/* a session card */
+.s{display:flex;flex-direction:column;padding:8px;gap:8px}
+.s>button{border:0;background:none;text-align:left;padding:12px 14px 6px;cursor:pointer;display:flex;gap:10px;align-items:center;border-radius:20px}.s:hover h2{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px}
+.s .peek{flex:1 1 0;min-height:110px;overflow:hidden;background:var(--term);border-radius:18px;position:relative;cursor:pointer}.peek pre{position:absolute;left:16px;bottom:13px;margin:0;color:var(--term-text);font:11px/1.4 ui-monospace,"SF Mono",Menlo,Consolas,monospace;white-space:pre}
+.s .peek.none{background:var(--lift);display:grid;place-content:center;padding:14px;text-align:center}
+.s footer{padding:2px 8px 6px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.s.lime .b:not(.main):not(.red){border-color:var(--on-lime)}.s.lime .b.main{background:var(--on-lime);border-color:var(--on-lime);color:var(--lime)}.s.lime .b.red{color:inherit}
+.tag{border-radius:9999px;border:1px solid var(--line);padding:3px 11px;font-size:12px;font-weight:500;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap}.tag:is(.isle,.lime,.sky,.lilac,.peach){border-color:transparent}:is(.lime,.isle)>* .tag:not(.isle),:is(.lime,.isle)>.tag:not(.isle){border-color:currentColor}
+/* one session */
+#dhead{flex:none;display:flex;align-items:center;gap:12px;padding-left:4px}#tabs{display:flex;gap:6px;overflow-x:auto;flex:none}#tabs .b{padding:5px 15px;background:var(--card);border-color:transparent;color:var(--soft)}#tabs .b:hover{color:var(--text)}#tabs .b.lime{background:var(--lime);color:var(--on-lime)}#tabs .b[aria-current]{border-color:var(--text);color:var(--text)}#tabs .b.lime[aria-current]{color:var(--on-lime)}
+#work{flex:1;display:flex;gap:14px;min-height:0}#pane{flex:1;display:flex;flex-direction:column;padding:8px;gap:8px}
+#term{flex:1;margin:0;padding:16px 18px;overflow:auto;background:var(--term);color:var(--term-text);border-radius:20px;font:12.5px/1.42 ui-monospace,"SF Mono",Menlo,Consolas,monospace;white-space:pre;cursor:text;min-height:0}
+#composer{padding:6px 8px 8px;display:grid;gap:10px}
+.in{width:100%;background:var(--lift);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:9px 13px}.in:hover{border-color:var(--soft)}.in:focus{outline:2px solid var(--text);outline-offset:-1px}.in::placeholder{color:var(--soft);opacity:1}
+select.in{appearance:none;-webkit-appearance:none;padding-right:32px;background-image:linear-gradient(45deg,transparent 50%,var(--text) 50%),linear-gradient(-45deg,transparent 50%,var(--text) 50%);background-size:5px 5px;background-position:right 17px center,right 12px center;background-repeat:no-repeat}
+#off{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:24px;padding:clamp(24px,5vw,72px)}#off .big{font-size:clamp(38px,6.4vw,90px);line-height:.92;overflow-wrap:anywhere}#off p{font-size:18px;max-width:52ch;color:var(--soft)}
+#rail{width:min(340px,30vw);flex:none;display:flex;flex-direction:column;gap:10px;overflow-y:auto;border-radius:28px}#rail>*{flex:none}#rail .stage{flex:1 0 auto}
+.stage{display:flex;flex-direction:column;padding:6px}.stage>h3 b{font-weight:500}.stage>h3{display:flex;justify-content:space-between;padding:8px 14px}.stage>div{padding:0 0 2px;display:grid;gap:6px;align-content:start}.stage>h3 span:first-child::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--dot,var(--line));margin-right:9px}.stage .row{padding:4px 12px}
+.card{display:block;color:var(--text);text-decoration:none;border-radius:18px;background:var(--lift);padding:10px 14px;font-size:14px;border:1px solid transparent}.card:hover{border-color:var(--text)}.stage.lime .card .soft{color:var(--soft)}
+.switch{display:flex;gap:12px;align-items:center;cursor:pointer;font-weight:500}.switch input{appearance:none;-webkit-appearance:none;width:42px;height:24px;border-radius:9999px;background:var(--line);flex:none;margin:0;position:relative;cursor:pointer;transition:background .15s}.switch input::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .15s}.switch input:checked{background:var(--lime)}.switch input:checked::after{transform:translateX(18px);background:var(--on-lime)}.switch input:disabled{opacity:.5;cursor:default}
+.pad{padding:16px 20px}
+/* machine, model, source */
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;flex:.8 0 auto}.stat{padding:22px 26px;display:flex;flex-direction:column;gap:12px}.stat .big{font-size:clamp(40px,5vw,76px)}.stat .bar{background:color-mix(in srgb,currentColor 18%,transparent);height:10px;margin:0}.stat .bar i{background:currentColor}.stat.sky .bar{flex:1;height:auto;min-height:18px;border-radius:18px}.stat.sky .bar i{border-radius:0}.stat svg{flex:1;min-height:36px;margin-top:auto}
+.tasks{flex:2 0 auto;display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:minmax(88px,1fr);gap:14px}.task{padding:14px 20px;display:flex;flex-direction:column;justify-content:space-between;gap:6px;border-radius:28px}.task .fig{font-size:26px;font-weight:500;letter-spacing:-.03em;line-height:1}
+.panel{padding:26px 30px;display:flex;flex-direction:column;gap:16px;align-items:stretch}
+.pickable>label{cursor:pointer;display:grid;gap:16px}.pickable:has(:checked){background:var(--lime);color:var(--on-lime)}.pickable:has(:checked) :is(label .soft,small){color:inherit}.pickable input[type=radio]{appearance:none;-webkit-appearance:none;width:22px;height:22px;border:1.5px solid currentColor;border-radius:50%;margin:0;flex:none}.pickable input[type=radio]:checked{border-width:7px}.pickable:has(:checked) .in{border-color:transparent}.pickable:has(:checked) .tag{border-color:currentColor}
+.steps{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:14px}dialog .form{margin-top:18px}.full{grid-column:1/-1}.field{display:grid;gap:6px;font-weight:500;align-content:start}.field .in{font-weight:400}.field small{color:var(--soft);font-weight:400;font-size:13px}
+dialog{border:0;border-radius:28px;background:var(--card);color:var(--text);padding:30px;width:min(660px,94vw);max-height:92vh}dialog h2{font-size:28px;letter-spacing:-.03em}dialog::backdrop{background:#14140fb3}#ask{width:min(460px,92vw)}.end{justify-content:flex-end;margin-top:22px}
+#plan{background:var(--lift);border-radius:18px;padding:14px 18px;margin:16px 0 0;font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;max-height:30vh;overflow:auto}
+#msg{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:var(--isle);color:var(--on-isle);border-radius:28px;font-weight:500;padding:12px 22px;max-width:min(680px,92vw);z-index:9}#msg:empty{display:none}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media(max-width:1100px){.tasks{grid-template-columns:repeat(3,1fr)}#rail{width:270px}}
+@media(max-width:860px){body{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}#side{flex-direction:row;align-items:center;gap:8px;border:0;border-bottom:1px solid var(--line);padding:8px 10px;overflow-x:auto}#brand,#mini{display:none}nav{display:flex}nav a{white-space:nowrap;padding:6px 12px;gap:8px}#foot{margin-left:auto;padding:0}
+main{height:100%}#wall,#detail,#page>div{padding:16px 12px}.head h1{flex:1 0 100%}.line{flex-direction:column}.line>*{flex:1 0 auto}.s .peek{flex-basis:170px}#work{flex-direction:column;overflow:visible;flex:none}#pane{flex:none;height:66vh}#rail{width:auto;overflow:visible}.tip{display:none}.stats,.form{grid-template-columns:minmax(0,1fr)}.tasks{grid-template-columns:1fr 1fr}.grid{grid-template-columns:minmax(0,1fr);grid-template-rows:none;grid-auto-rows:auto}.sums{gap:8px}.sum{padding:12px 14px}.sum .big{font-size:26px}}
+</style>
+<header id="side">
+  <div id="brand"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="18" fill="#beff50"/><path d="M32 8C34.6 23.5 40.5 29.4 56 32 40.5 34.6 34.6 40.5 32 56 29.4 40.5 23.5 34.6 8 32 23.5 29.4 29.4 23.5 32 8Z" fill="#14140f"/></svg>IconicSpark</div>
+  <nav aria-label="Main"></nav>
+  <a id="mini" href="#machine" aria-label="Machine load"></a>
+  <div id="foot"><button class="b sm" id="theme"></button><span class="small" id="live" role="status"></span></div>
+</header>
+<main id="sessions" hidden>
+  <section id="wall" aria-label="Screens"><div class="head" id="listhead"></div><div class="rows" id="asks"></div><div class="head"><h2 id="resttitle"></h2><input class="in search" id="look" type="search" placeholder="Search by name, repo or folder" aria-label="Search the list" autocomplete="off" spellcheck="false"><div id="restseg"></div></div><div class="rows" id="items"></div><div class="pager" id="pager"></div></section>
+  <section id="detail" aria-label="Selected session" hidden><div id="tabs" role="navigation" aria-label="Switch session"></div><div id="dhead"></div><div id="work">
+    <div id="pane" class="k"><pre id="term" tabindex="0" role="textbox" aria-multiline="true" aria-label="Session screen. Keys you press here go to the session; Tab leaves it."></pre>
+      <div id="composer"><form class="row" id="typing" style="gap:14px"><input class="in" id="line" autocomplete="off" aria-label="Message to the session"><button class="b main">Send</button></form><div class="row wrap" id="keys"></div></div></div>
+    <div id="off" class="k"></div><aside id="rail" aria-label="Cards and agents"></aside></div></section>
+</main>
+<main id="page" hidden></main>
+<div id="msg" role="alert"></div>
+<dialog id="ask" aria-labelledby="qname"><h2 id="qname"></h2><p class="soft" style="margin-top:8px"></p><div class="row end"><button class="b" data-close>Cancel</button><button class="b red" id="yes"></button></div></dialog>
+<dialog id="onboard" aria-labelledby="oname"><h2 id="oname">Add a repo</h2><p class="soft" style="margin-top:4px">Clones the repo, creates its work folder and its Plane board. You see the full list before anything is created.</p>
+<form id="f" class="form">
+<label class="field full">GitHub repo<input class="in" name="repo" required placeholder="org/repo or its link"></label>
+<label class="field">Name<input class="in" name="name"><small>Shown here and on Plane</small></label>
+<label class="field">Card key<input class="in" name="key" required maxlength="12"><small>WID gives WID-1, WID-2</small></label>
+<label class="field">Plane workspace<input class="in" name="workspace" required><small>The slug in app.plane.so/slug</small></label>
+<label class="field">Branch agents work from<input class="in" name="branch" required value="dev"></label>
+<label class="field">Production branch<input class="in" name="production"><small>Leave empty if merged means done</small></label>
+<label class="field">Pull requests are merged by<select class="in" name="merge"><option value="person">Me</option><option value="agent">The agent, once CI is green</option></select></label>
+<label class="field full">Agents use<select class="in" name="auth"><option value="subscription">Claude subscription of this machine</option><option value="litellm">LiteLLM (needs a shared key already saved)</option></select></label>
+</form><pre id="plan" hidden></pre>
+<div class="row end"><button class="b" data-close>Close</button><button class="b main" id="preview">Check and preview</button><button class="b main" id="create" hidden>Create all of this</button></div></dialog>
+<script>
+const $=s=>document.querySelector(s)
+const el=(t,p={},...k)=>{const e=document.createElement(t);for(const[a,v]of Object.entries(p))a.includes('-')||a=='for'?e.setAttribute(a,v):e[a]=v;e.append(...k.flat().filter(x=>x!=null&&x!==false));return e}
+const div=(c,...k)=>el('div',{className:c},...k),t=(tag,c,s)=>el(tag,{className:c||'',textContent:s})
+const store={get:k=>{try{return localStorage[k]}catch(e){}},set:(k,v)=>{try{localStorage[k]=v}catch(e){}}}
+const PAGES={machine:'Machine',screen:'Screen',session:'Sessions',model:'Model',source:'Working Source'}
+let S=null,M=null,T=null,leaf=0,hist=[],filter=['kit','agent'].includes(store.get('filter'))?store.get('filter'):'all',sort='cpu',plan=null,editing=false,timer
+const was={},peeks={}
+const page=()=>{const p=location.hash.slice(1).split('/')[0];return PAGES[p]?p:'screen'}
+const chosen=()=>page()=='screen'?decodeURIComponent(location.hash.split('/').slice(1).join('/')):''
+const choose=n=>location.hash='screen'+(n?'/'+encodeURIComponent(n):'')
+const fresh=(k,v)=>{const s=JSON.stringify(v);if(was[k]===s)return false;was[k]=s;return true}
+function say(m){$('#msg').textContent=m;clearTimeout(timer);timer=setTimeout(()=>$('#msg').textContent='',7000)}
+async function api(path,body){const r=await fetch('/api/'+path,body?{method:'POST',headers:{'X-AIWF':'1'},body:JSON.stringify(body)}:{});if(r.status==401){location.reload();throw Error('This link is no longer valid')}const d=await r.json();if(!r.ok)throw Error(d.error);return d}
+async function act(b,name,body){b.disabled=true;try{await api(name,body);await load()}catch(e){say(e.message)}b.disabled=false}
+const btn=(text,fn,cls='')=>{const b=el('button',{type:'button',textContent:text,className:'b '+cls});b.onclick=e=>{e.stopPropagation();fn(b)};return b}
+function sure(title,text,label,go){const d=$('#ask');$('#qname').textContent=title;d.querySelector('p').textContent=text;$('#yes').textContent=label;$('#yes').onclick=()=>{d.close();go()};d.showModal()}
+const gb=n=>(n/2**30).toFixed(n<10*2**30?1:0),ago=s=>s<3600?Math.max(1,Math.floor(s/60))+' min':s<86400?Math.floor(s/3600)+' h':Math.floor(s/86400)+' days'
+const home=d=>d.replace(/^\/(Users|home)\/[^/]+/,'~')
+const proj=n=>S.projects.find(p=>p.slug==n),label=s=>proj(s.name)?.name||s.name
+const need=s=>s.activity=='asking'||!!proj(s.name)?.board?.cards.some(c=>c.column=='Escalation')
+const kind=s=>s.state=='off'?'off':s.activity||(s.state=='shell'?'shell':s.command=='claude'?'idle':'other')
+const said=s=>s.activity!='asking'&&need(s)?'Card needs you':({off:'Off',asking:'Waits for you',working:'Working',idle:'Ready',other:s.agent||s.command,shell:'Empty terminal'})[kind(s)]
+const hue=s=>need(s)?'lime':kind(s)=='working'?'peach':''
+const bar=(v,c='')=>{const b=div('bar '+c+(v>=85&&c!='rel'?' hot':''),el('i'));b.firstChild.style.width=Math.min(100,v)+'%';return b}
+const seg=(list,on,pick)=>div('seg',...list.map(([k,n])=>el('button',{type:'button',textContent:n,'aria-pressed':on==k,onclick:()=>pick(k)})))
+
+function side(){
+  const waiting=S?S.sessions.filter(need).length:0
+  if(fresh('nav',[page(),waiting]))$('nav').replaceChildren(...Object.entries(PAGES).map(([k,name])=>{const a=el('a',{href:'#'+k},name,k=='screen'&&waiting>0&&el('span',{className:'count',textContent:waiting,'aria-label':waiting+' waiting for you'}));if(page()==k)a.setAttribute('aria-current','page');return a}))
+  document.title=(waiting?'('+waiting+') ':'')+'IconicSpark'
+  if(M&&fresh('mini',[M.cpu,M.mem_used]))$('#mini').replaceChildren(...[['CPU',M.cpu,'cpu'],['Memory',100*M.mem_used/M.mem_total,'mem']].map(([n,v,c])=>el('div',{},div('row',t('span','grow',n),t('span','num',v.toFixed(0)+'%')),bar(v,c))))
+}
+
+// --- sessions: a wall of cards, or one session
+// a coding agent (Claude, Codex, ...) is open in it, or works for it in the background
+const agentic=s=>!!s.agent||!!proj(s.name)?.agents.some(a=>a.alive)
+const passes=(s,f=filter)=>f=='all'||(f=='kit'?s.project:agentic(s))
+const listed=()=>S.sessions.filter(s=>need(s)||passes(s)).sort((a,b)=>(need(b)-need(a))||((a.state=='off')-(b.state=='off')))
+function lines(n,w,h){ // how many cards in each row, so that the wall is full
+  let best=1,score=1e9;for(let c=1;c<=n;c++){const cw=w/c,ch=Math.max(250,h/Math.ceil(n/c));if(cw<280&&c>1)break;const over=Math.max(0,250*Math.ceil(n/c)-h),v=Math.abs(Math.log(cw/ch/1.5))+over/h*3;if(v<score){score=v;best=c}}
+  const rows=Math.ceil(n/best);return Array.from({length:rows},(_,i)=>Math.floor(n/rows)+(i>=rows-n%rows?1:0))
+}
+let look='',seek=''
+const match=(q,...in_)=>q.toLowerCase().split(/\s+/).every(w=>in_.join(' ').toLowerCase().includes(w))
+function pager(at,key,now,pages,turn){if(!fresh(key,[now,pages]))return;at.hidden=pages<2;const back=btn('Previous',()=>turn(-1),'sm'),next=btn('Next',()=>turn(1),'sm');back.disabled=!now;next.disabled=now==pages-1;at.replaceChildren(back,t('span','small soft num',now+1+' of '+pages),next)}
+$('#look').oninput=e=>{look=e.target.value.trim();leaf=0;sessions()}
+function sessions(){
+  const s=S.sessions.find(s=>s.name==chosen())
+  $('#wall').hidden=!!s;$('#detail').hidden=!s
+  if(s)return detail(s)
+  was.shown=null
+  const asks=listed().filter(need),others=S.sessions.filter(r=>!need(r)),rest=listed().filter(r=>!need(r)&&match(look,label(r),r.name,proj(r.name)?.repo,home(r.dir),r.agent||r.command)),pages=Math.max(1,Math.ceil(rest.length/PER))
+  leaf=Math.min(leaf,pages-1)
+  const shown=rest.slice(leaf*PER,leaf*PER+PER),rows=[...asks,...shown],box=$('#sessions'),count=f=>others.filter(s=>passes(s,f)).length,turn=d=>{leaf+=d;sessions()}
+  if(fresh('head',asks.length))$('#listhead').replaceChildren(t('h1','','Screen'),t('p','grow soft',asks.length?asks.length+(asks.length>1?' need':' needs')+' your answer':'Nothing needs your answer'),btn('Add repo',addRepo,'main'))
+  if(fresh('resthead',[filter,asks.length>0,count('all'),count('agent'),count('kit')])){
+    $('#resttitle').textContent=asks.length?'Everything else':'All screens'
+    $('#restseg').replaceChildren(seg([['all','All '+count('all')],['agent','Agents '+count('agent')],['kit','IconicSpark '+count('kit')]],filter,k=>{filter=k;leaf=0;store.set('filter',k);sessions()}))}
+  pager($('#pager'),'pager',leaf,pages,turn)
+  const w=box.clientWidth-44,h=box.clientHeight-(asks.length?190:170)-(pages>1?50:0),plan=(n,h)=>!n?[]:innerWidth<861?Array(n).fill(1):lines(n,w,h),up=plan(asks.length,h/2),down=plan(shown.length,asks.length?h/2:h)
+  if(fresh('items',[up,down,filter,look,rows.map(r=>{const p=proj(r.name);return[r.name,label(r),said(r),hue(r),r.dir,r.attached,p&&[p.session,p.auto,p.board?.cards.map(c=>c.column),p.agents.filter(a=>a.alive).length]]})])){
+    const focus=document.activeElement?.dataset?.name,fill=(id,shape,list)=>{let i=0;$(id).replaceChildren(...shape.map(n=>div('line',...list.slice(i,i+=n).map(tile))));$(id).style.flexGrow=shape.length||1}
+    fill('#asks',up,asks);$('#asks').hidden=!asks.length;fill('#items',down,shown);if(!shown.length)$('#items').append(empty())
+    if(focus)[...document.querySelectorAll('.s>button')].find(b=>b.dataset.name==focus)?.focus()
+  }
+  for(const r of rows){const x=peeks[r.name];if(x&&x.was!==r.preview){x.was=r.preview;x.replaceChildren(paint(r.preview))}}
+}
+const PER=4
+const empty=()=>look&&page()=='screen'?div('k panel grow',t('div','big','No match'),t('p','','Nothing in this list has “'+look+'” in its name, repo or folder.')):filter=='all'&&page()=='screen'?div('k panel grow',t('div','big','No other screen')):filter=='agent'&&page()=='screen'?div('k panel grow',t('div','big',S.sessions.some(need)?'No other agent':'No agent is running'),t('p','','A session shows here while Claude, Codex or another coding agent is open in it.')):div('k panel grow',t('div','big','No repo yet'),t('p','','Add one to start working from its Plane cards.'),div('row',btn('Add repo',addRepo,'main')))
+function tile(s){
+  const p=proj(s.name),off=s.state=='off',go=()=>choose(s.name)
+  const top=el('button',{type:'button',onclick:go},el('span',{className:'grow'},t('h2','cut',label(s)),t('div','small cut soft',p?.repo||home(s.dir))),t('span','tag '+(need(s)?'':hue(s)),said(s)));top.dataset.name=s.name
+  const peek=off?div('peek none',t('p','soft',p?'Resume the last conversation or start a new one.':'Turn on opens a terminal in '+home(s.dir))):div('peek')
+  if(off)delete peeks[s.name];else{peeks[s.name]=el('pre',{'aria-hidden':'true'});peek.append(peeks[s.name])}
+  peek.onclick=go
+  const cards=p?.board?.cards||[],n=p?p.agents.filter(a=>a.alive).length:0
+  const count=['Todo','In Queue','In Progress','PR','UAT'].map(c=>[c,cards.filter(x=>x.column==c).length]).filter(x=>x[1])
+  return el('article',{className:'k s'+(need(s)?' lime':'')},top,peek,el('footer',{},!off&&btn('Open',go),...power(s,p),div('grow'),...count.map(([c,k])=>t('span','tag',c+' '+k)),n>0&&t('span','tag peach',n+(n>1?' agents':' agent')),p?.auto&&t('span','tag isle','Picks up cards'),s.attached&&t('span','small soft','in a terminal')))
+}
+function power(s,p){
+  if(s.state=='off'||p?.session=='shell')return p?[btn('Resume',b=>act(b,'resume',{slug:p.slug}),'main'),btn('Start new',b=>act(b,'start',{slug:p.slug})),p.session=='shell'&&off(s,p)].filter(Boolean)
+    :[btn('Turn on',b=>act(b,'open',{name:s.name}),'main'),btn('Remove',b=>act(b,'forget',{name:s.name}))]
+  return[off(s,p)]
+}
+function off(s,p){return btn('Turn off',b=>{
+  if(!p)return sure('Turn off '+s.name+'?',(s.own?'This page runs in it, so the page closes too. ':'')+'Everything running in it stops. Turning it on again opens an empty terminal in the same folder.','Turn off',()=>act(b,'close',{name:s.name}))
+  const n=p.agents.filter(a=>a.alive).length,busy=(p.board?.cards||[]).filter(c=>['In Progress','PR'].includes(c.column)).map(c=>c.key)
+  sure('Turn off '+p.name+'?',(busy.length?busy.join(', ')+' stays where it is until you resume. ':'')+(n?n+' agent(s) keep running; stop them separately. ':'')+'Cards and code are kept.','Turn off',()=>act(b,'stop',{slug:p.slug}))},'red')}
+function detail(s){
+  const p=proj(s.name),live=s.state!='off'
+  if(fresh('tabs',[s.name,listed().map(r=>[r.name,label(r),hue(r)])]))$('#tabs').replaceChildren(btn('All screens',()=>choose('')),...listed().map(r=>{const b=btn(label(r),()=>choose(r.name),need(r)?'lime':'');if(r.name==s.name)b.setAttribute('aria-current','true');return b}))
+  if(fresh('dhead',[s.name,label(s),said(s),hue(s),s.dir,s.attached,s.own,p?.repo,p?.session,p?.agents.filter(a=>a.alive).length]))$('#dhead').replaceChildren(div('grow',div('row',t('h1','cut',label(s)),t('span','tag '+hue(s),said(s))),t('p','small soft cut',[p?.repo||home(s.dir),live&&'open for '+ago(Date.now()/1000-s.since),s.attached&&'also open in a terminal'].filter(Boolean).join(', '))),...(live?power(s,p):[]))
+  $('#pane').hidden=!live;$('#off').hidden=live;$('#rail').hidden=!p
+  if(!live){if(fresh('off',[s.name,s.dir]))$('#off').replaceChildren(t('div','big',label(s)+' is off'),t('p','',p?'Resume continues the last conversation with Claude. Start new begins an empty one, which uses fewer tokens.':'Turning it on opens a terminal in '+home(s.dir)+'. What ran in it before does not start again by itself.'),div('row wrap',...power(s,p)))}else was.off=null
+  $('#line').placeholder=s.command=='claude'?'Message Claude':'Type a command'
+  if(p)rail(p,s)
+  const show=live?s.name:null;if(was.shown!==show){was.shown=show;$('#term').replaceChildren();was.term=null;bottom=true;if(show){fit();pull()}}
+}
+const DOT={Escalation:'on-lime','In Progress':'cpu',PR:'lilac',UAT:'sky'}
+const STAGES=[['Escalation','Needs your answer'],['In Progress','In Progress'],['PR','PR'],['UAT','UAT'],['In Queue','In Queue'],['Todo','Todo']]
+function rail(p,s){
+  if(!fresh('rail',[p,s.state]))return
+  const cards=p.board?.cards||[],on=p.session=='running',y=$('#rail').scrollTop
+  const box=el('input',{type:'checkbox',role:'switch',checked:p.auto,disabled:!on&&!p.auto});box.onchange=()=>{was.rail=null;act(box,'auto',{slug:p.slug,on:box.checked})}
+  $('#rail').replaceChildren(...[p.unfinished&&t('p','k pad lime','Setup is not finished. Ask Claude here to complete the TODO in the flow skill before the first card.'),
+    div('k pad',div('row',el('label',{className:'switch grow'},box,'Pick up cards'),on&&btn('Check now',b=>act(b,'check',{slug:p.slug}),'sm')),el('p',{className:'small soft',style:'margin-top:7px',textContent:on||p.auto?'Takes cards from Todo every 2 minutes'+(p.last_watch?'. Last check '+p.last_watch:''):'Start Claude first'})),
+    p.agents.length>0&&div('k stage',el('h3',{},t('b','','Agents')),el('div',{},...p.agents.map(a=>div('row',t('span','tag '+(a.alive?'peach':''),a.alive?'Working':'Done'),div('grow',t('div','cut',a.id),t('div','small soft cut',a.alive?a.time:a.report||'')),a.alive&&btn('Stop',b=>sure('Stop agent '+a.id+'?','Its unfinished work stays in its folder.','Stop agent',()=>act(b,'stop-agent',{slug:p.slug,id:a.id})),'sm red'))))),
+    p.board?.error?t('p','k pad lime','Plane: '+p.board.error):!p.board&&p.mode=='pilot'&&t('p','k pad','Reading the board…'),
+    ...(p.board&&!p.board.error?STAGES.filter(([c])=>p.board.columns.includes(c)).map(([c,n])=>{const mine=cards.filter(x=>x.column==c);return div('k stage'+(c=='Escalation'&&mine.length?' lime':''),el('h3',{style:DOT[c]?'--dot:var(--'+DOT[c]+')':''},t('span','',n),t('span','num',mine.length)),mine.length>0&&el('div',{},...mine.map(x=>el('a',{className:'card',href:x.url,target:'_blank',rel:'noopener'},t('div','small soft',x.key+(x.priority&&x.priority!='none'?', '+x.priority:'')),x.title))))}):[])].filter(Boolean))
+  $('#rail').scrollTop=y
+}
+
+// --- the live screen
+const ANSI=['#4b5a62','#f28b82','#7fd1a4','#f0c674','#82b4f0','#d3a4e6','#7accd1','#d5dde0','#7d8d95','#ffaba3','#a0e5bf','#ffdc94','#a8cdfb','#e6c3f3','#a0e3e7','#ffffff']
+const c256=n=>n<16?ANSI[n]:n>231?`rgb(${Array(3).fill(8+(n-232)*10)})`:(n-=16,`rgb(${[n/36|0,(n/6|0)%6,n%6].map(x=>x?55+x*40:0)})`)
+function paint(text){ // tmux colour codes -> spans, always as text nodes
+  const out=document.createDocumentFragment();let st={}
+  text=text.replace(/\x1b\][^\x07\x1b]*(\x07|\x1b\\)/g,'').replace(/\x1b[()][A-Z0-9]|[\x0e\x0f]/g,'')
+  text.split(/(\x1b\[[0-9;:]*m)/).forEach((x,i)=>{
+    if(i%2){const n=x.slice(2,-1).split(/[;:]/).map(Number);for(let j=0;j<n.length;j++){const v=n[j]
+      if(!v)st={};else if(v==1)st.b=1;else if(v==2)st.d=1;else if(v==3)st.i=1;else if(v==4)st.u=1;else if(v==7)st.r=1;else if(v==22)st.b=st.d=0;else if(v==23)st.i=0;else if(v==24)st.u=0;else if(v==27)st.r=0
+      else if(v==38||v==48){const k=v==38?'f':'g';if(n[j+1]==5){st[k]=c256(n[j+2]);j+=2}else if(n[j+1]==2){st[k]=`rgb(${n.slice(j+2,j+5)})`;j+=4}}
+      else if(v==39)st.f=0;else if(v==49)st.g=0;else if(v>=30&&v<38)st.f=ANSI[v-30];else if(v>=40&&v<48)st.g=ANSI[v-40];else if(v>=90&&v<98)st.f=ANSI[v-82];else if(v>=100&&v<108)st.g=ANSI[v-92]}return}
+    if(!x)return
+    if(!Object.values(st).some(Boolean))return out.append(x)
+    const e=el('span',{textContent:x}),f=st.r?st.g||'#0b0f11':st.f,g=st.r?st.f||'#d5dde0':st.g
+    if(f)e.style.color=f;if(g)e.style.background=g;if(st.b)e.style.fontWeight=600;if(st.d)e.style.opacity=.65;if(st.i)e.style.fontStyle='italic';if(st.u)e.style.textDecoration='underline'
+    out.append(e)})
+  return out
+}
+let bottom=true,pulling=false
+$('#term').onscroll=e=>{const x=e.target;bottom=x.scrollTop+x.clientHeight>=x.scrollHeight-40}
+async function pull(){
+  const n=was.shown;if(!n||pulling||document.hidden)return;pulling=true
+  try{const r=await api('screen/'+encodeURIComponent(n)),x=$('#term'),sel=getSelection()
+    if(n==was.shown&&r.text!==was.term&&!(String(sel)&&x.contains(sel.anchorNode))){was.term=r.text;x.replaceChildren(paint(r.text));if(bottom)x.scrollTop=x.scrollHeight}}catch(e){}
+  pulling=false
+}
+let fitting
+function fit(){clearTimeout(fitting);fitting=setTimeout(()=>{const x=$('#term'),n=was.shown;if(!n||!x.clientWidth)return
+  const p=el('span',{textContent:'0'.repeat(100),style:'position:absolute;visibility:hidden'});x.append(p);const w=p.getBoundingClientRect().width/100;p.remove()
+  api('fit',{name:n,cols:Math.floor((x.clientWidth-34)/w),rows:Math.floor((x.clientHeight-24)/(12.5*1.42))}).then(()=>setTimeout(pull,300),()=>{})},150)}
+addEventListener('resize',fit)
+let queue=Promise.resolve() // keys arrive in the order they were pressed
+function send(body){const name=was.shown;if(!name)return;bottom=true;queue=queue.then(()=>api('type',{name,...body})).then(()=>setTimeout(pull,120),e=>say(e.message))}
+$('#typing').onsubmit=e=>{e.preventDefault();const text=$('#line').value;$('#line').value='';send({text,key:'Enter'})}
+$('#keys').append(t('span','small soft','Press'),...[['Enter','Enter'],['Esc','Escape'],['↑','Up'],['↓','Down'],['Shift+Tab','BTab'],['Ctrl+C','C-c']].map(([n,k])=>{const b=btn(n,()=>send({key:k}),'sm');if(n.length==1)b.setAttribute('aria-label',k);return b}),t('span','small soft tip','or click the screen and type straight into it'))
+const NAMED={Enter:'Enter',Escape:'Escape',ArrowUp:'Up',ArrowDown:'Down',ArrowLeft:'Left',ArrowRight:'Right',Backspace:'BSpace',' ':'Space'}
+$('#term').onkeydown=e=>{if(e.metaKey||e.altKey||e.isComposing)return
+  if(e.ctrlKey){if(e.key=='c'&&!String(getSelection())){e.preventDefault();send({key:'C-c'})}return}
+  if(NAMED[e.key]){e.preventDefault();send({key:NAMED[e.key]})}else if(e.key.length==1){e.preventDefault();send({text:e.key})}}
+$('#term').onpaste=e=>{e.preventDefault();const s=e.clipboardData.getData('text').replace(/\s*\n\s*/g,' ').trim();if(s)send({text:s})}
+
+// --- sessions: every terminal and tmux session, what it costs, stop or delete it
+const size=x=>x>=2**30?gb(x)+' GB':Math.round(x/2**20)+' MB',span=s=>s<3600?Math.floor(s/60)+' min':s<86400?Math.floor(s/3600)+' h '+Math.floor(s%3600/60)+' min':Math.floor(s/86400)+' d '+Math.floor(s%86400/3600)+' h'
+const inIt=x=>[x.shows?'Shows tmux '+x.shows:x.runs.length?x.runs.join(', '):'Empty',x.paused&&x.paused+' paused'].filter(Boolean).join(', ')
+const titled=x=>x.kind=='tmux'?proj(x.name)?.name||x.name:'Terminal '+x.name
+// T holds what is open; sessions that are off come from the state, so that they can be turned on or deleted here
+const every=()=>[...T,...S.sessions.filter(x=>x.state=='off'&&!T.some(t=>t.kind=='tmux'&&t.name==x.name)).map(x=>({id:'off:'+x.name,kind:'tmux',name:x.name,off:true,mem:0,age:0,runs:[],dir:x.dir}))]
+const ONOFF={all:['All',()=>true],on:['On',x=>!x.off],off:['Off',x=>x.off],ssh:['SSH',x=>x.ssh]}
+function halt(x){const p=x.kind=='tmux'&&proj(x.name),n=p?p.agents.filter(a=>a.alive).length:0
+  const text=[x.own&&'This page runs in it, so the page closes too.',x.shows?'This closes the terminal; tmux '+x.shows+' itself keeps running.':x.runs.length?x.runs.join(', ')+' ends now.':'',x.runs.includes('claude')&&'The conversation is kept and can be resumed; what it is doing at this moment is lost.',n&&n+' agent(s) in the background keep running.',
+    x.ssh&&'It is an SSH connection: if this page reaches you through it, the page disconnects.',x.kind=='tmux'?'You can turn it on again from here.':!x.shows&&'The terminal closes.'].filter(Boolean).join(' ')
+  sure('Stop '+titled(x)+'?',text,'Stop',async()=>{try{await api('end',{id:x.id})}catch(e){say(e.message)}load()})}
+function controls(x){const p=x.kind=='tmux'&&proj(x.name)
+  if(!x.off)return[x.kind=='tmux'&&btn('Open',()=>choose(x.name)),btn('Stop',()=>halt(x)),x.attached&&t('span','small soft','in a terminal')]
+  return p?[btn('Resume',b=>act(b,'resume',{slug:p.slug})),btn('Start new',b=>act(b,'start',{slug:p.slug})),t('span','small soft','repo on the kit')]
+    :[btn('Turn on',b=>act(b,'open',{name:x.name})),btn('Delete',()=>sure('Delete '+x.name+'?','It leaves this list and Screen. The files in '+home(x.dir)+' stay.','Delete',async()=>{try{await api('forget',{name:x.name})}catch(e){say(e.message)}load()}))]}
+const BY={mem:['Most memory',(a,b)=>b.mem-a.mem],age:['Open longest',(a,b)=>b.age-a.age]},SIX=6
+let by=BY[store.get('by')]?store.get('by'):'mem',lit=ONOFF[store.get('lit')]?store.get('lit'):'all',sheet=0,order=[]
+const ranked=()=>every().sort((a,b)=>!!a.off-!!b.off||BY[by][1](a,b)||a.name.localeCompare(b.name)).map(x=>x.id)
+function terms(){
+  if(!T||!S)return
+  // memory moves all the time: while the pointer is on the cards they keep their places
+  if(!$('#page .grid:hover'))order=ranked()
+  const now=every(),all=[...order.map(id=>now.find(x=>x.id==id)).filter(Boolean),...now.filter(x=>!order.includes(x.id))].filter(x=>ONOFF[lit][1](x)&&match(seek,titled(x),x.name,x.off?'off':inIt(x),x.dir?home(x.dir):'',x.kind=='tmux'?'tmux':x.ssh?'ssh':'terminal')),pages=Math.max(1,Math.ceil(all.length/SIX));sheet=Math.min(sheet,pages-1)
+  const list=all.slice(sheet*SIX,sheet*SIX+SIX),box=$('#page'),go=()=>{order=ranked();terms()},count=k=>now.filter(ONOFF[k][1]).length
+  if(fresh('page','terms')){ // the frame is built once, so that the search field keeps its focus
+    was.tools=was.sheet=was.grid=null;was.on='session'
+    const sum=(k,c,n)=>{const e=div('k sum '+c,t('h3','',n),t('div','big num',''),t('p','small soft num',''));e.dataset.k=k;return e}
+    const find=el('input',{className:'in search',type:'search',value:seek,placeholder:'Search by name, program or folder','aria-label':'Search the list',autocomplete:'off',spellcheck:false,oninput:e=>{seek=e.target.value.trim();sheet=0;go()}})
+    box.replaceChildren(el('div',{},div('head',t('h1','','Sessions')),div('sums',sum('tmux','sky','tmux open'),sum('ssh','lilac','SSH open'),sum('mem','lime','Memory in total')),div('head',find,div('tools')),div('grid'),div('pager')))}
+  if(fresh('tools',[by,lit,Object.keys(ONOFF).map(count)]))$('#page .tools').replaceChildren(seg(Object.entries(ONOFF).map(([k,v])=>[k,v[0]+' '+count(k)]),lit,k=>{lit=k;sheet=0;store.set('lit',k);go()}),seg(Object.entries(BY).map(([k,v])=>[k,v[0]]),by,k=>{by=k;sheet=0;store.set('by',k);go()}))
+  pager($('#page .pager'),'sheet',sheet,pages,d=>{sheet+=d;go()})
+  if(fresh('grid',[lit,seek,list.map(x=>[x.id,titled(x),x.off||inIt(x),x.attached])]))$('#page .grid').replaceChildren(...list.map(x=>{
+        const c=el('article',{className:'k t'+(x.off?' off':'')},div('row',div('grow',t('h2','cut',titled(x)),t('div','small soft cut',x.off?home(x.dir):inIt(x))),t('span','tag '+(x.off?'':x.kind=='tmux'?'sky':x.ssh?'lilac':''),x.off?'Off':x.kind=='tmux'?'tmux':x.ssh?'SSH':'terminal')),
+          ...(x.off?[t('div','big','Off')]:[div('row num',t('span','big mem',''),t('span','soft age grow','')),bar(0,'mem')]),div('row wrap',...controls(x)))
+        c.dataset.id=x.id;return c}),...(list.length?[]:[div('k t off full',t('h2','',seek?'No match for “'+seek+'”':{off:'Nothing is off',ssh:'No SSH terminal is open'}[lit]||'Nothing is open'))]))
+  // numbers are written in place, so that a button never moves under a click
+  const kinds=k=>T.filter(x=>k=='tmux'?x.kind=='tmux':x.kind!='tmux'&&x.ssh==(k=='ssh')),total=T.reduce((a,x)=>a+x.mem,0),most=Math.max(...T.map(x=>x.mem),1),local=kinds('local').length
+  const fill=(k,v,note)=>{const e=$('#page .sum[data-k='+k+']');e.children[1].textContent=v;e.children[2].textContent=note}
+  fill('tmux',kinds('tmux').length,S.sessions.filter(x=>x.state!='off'&&agentic(x)).length+' with an agent, '+count('off')+' off')
+  fill('ssh',kinds('ssh').length,kinds('ssh').filter(x=>x.shows).length+' showing a tmux'+(local?', plus '+local+' local terminal'+(local>1?'s':''):''))
+  fill('mem',size(total),M?(100*total/M.mem_total).toFixed(0)+'% of the '+gb(M.mem_total)+' GB in this machine':'')
+  for(const c of document.querySelectorAll('#page .t:not(.off)')){const x=T.find(x=>x.id==c.dataset.id);if(!x)continue;c.querySelector('.mem').textContent=size(x.mem);c.querySelector('.age').textContent='open for '+span(x.age);c.querySelector('.bar i').style.width=100*x.mem/most+'%'}
+}
+
+// --- machine
+const M_=()=>hist[0]||{cpu:M.cpu,mem:100*M.mem_used/M.mem_total}
+function spark(key){const w=280,h=60,n=60,p=(hist.length>1?hist:[M_(),M_()]).slice(-n).map((m,i,a)=>[a.length>1?i*w/(a.length-1):i*w,h-2-Math.min(1,m[key]/100)*(h-4)]);const s=document.createElementNS('http://www.w3.org/2000/svg','svg');for(const[k,v]of Object.entries({viewBox:`0 0 ${w} ${h}`,preserveAspectRatio:'none','aria-hidden':'true',width:'100%'}))s.setAttribute(k,v)
+  for(const area of[1,0]){const l=document.createElementNS(s.namespaceURI,'polyline');for(const[k,v]of Object.entries({points:(area?[[0,h],...p,[w,h]]:p).map(q=>q.map(z=>z.toFixed(1)).join()).join(' '),fill:area?'currentColor':'none','fill-opacity':.12,stroke:area?'none':'currentColor','stroke-width':2,'vector-effect':'non-scaling-stroke'}))l.setAttribute(k,v);s.append(l)}return s}
+function machine(){
+  if(!M)return[t('h1','','Machine'),div('k panel grow',t('div','big','Reading the machine…'))]
+  const stat=(c,n,v,of,share,note,key)=>div('k stat '+c,t('h2','',n),el('div',{className:'num'},t('span','big',v),t('span','',of)),bar(share,'rel'),t('p','',note),key&&spark(key))
+  const rows=[...M.tasks].sort((a,b)=>b[sort]-a[sort]).slice(0,12),most=Math.max(...rows.map(r=>r[sort]),.1)
+  return[div('head',div('grow',t('h1','','Machine'),t('p','small soft cut',M.host+', '+M.cores+' cores, on for '+ago(M.uptime))),t('span','soft','Heaviest tasks by'),seg([['cpu','CPU'],['mem','Memory']],sort,k=>{sort=k;other(true)})),
+    M.pressure!='normal'&&t('p','k pad lime','Memory is running short. Turning off a heavy session will help.'),
+    div('stats',stat('peach','CPU',M.cpu.toFixed(0)+'%','',M.cpu,'Load '+M.load[0]+' on '+M.cores+' cores','cpu'),stat('lime','Memory',gb(M.mem_used),' of '+gb(M.mem_total)+' GB',100*M.mem_used/M.mem_total,'Pressure '+M.pressure+', swap '+gb(M.swap)+' GB','mem'),
+      stat('sky','Disk',gb(M.disk_total-M.disk_used),' GB free',100*M.disk_used/M.disk_total,(100*M.disk_used/M.disk_total).toFixed(0)+'% of '+gb(M.disk_total)+' GB used')),
+    div('tasks',...rows.map(x=>el('div',{className:'k task',title:x.name+', pid '+x.pid},div('row',t('h3','cut grow',x.name),t('span','small soft',x.user)),div('row num',t('span','fig grow',sort=='cpu'?x.cpu.toFixed(1)+'%':size(x.mem)),t('span','soft small',sort=='cpu'?size(x.mem):x.cpu.toFixed(1)+'% CPU')),bar(100*x[sort]/most*.84,sort))))]
+}
+
+// --- model
+function model(){
+  return[div('head',div('grow',t('h1','','Model'),t('p','small soft','How the agents of each repo reach Claude. A change applies to the next agent that starts.'))),
+    ...(S.projects.length?S.projects.map(p=>{const m=p.model,name='auth-'+p.slug
+      const choice=(v,a,b,...more)=>div('k panel pickable',el('label',{},div('row',el('input',{type:'radio',name,value:v,checked:m.auth==v}),t('span','soft',m.auth==v?'In use':'Switch to')),t('div','big',a),t('p','soft',b)),...more)
+      const field=(k,n,hint,wide)=>el('label',{className:'field'+(wide?' full':'')},n,el('input',{className:'in',name:k,type:k=='key'?'password':'text',value:m[k].value,placeholder:hint,autocomplete:k=='key'?'new-password':'off',spellcheck:false}),m[k].shared&&t('small','','Shared by all repos. A different one applies to this repo only.'))
+      const extra=div('form',field('url','LiteLLM address','https://',1),field('key','Key',m.key.set?'Saved. Leave empty to keep it':'Paste the key',1),field('opus','Opus model name','Name on the gateway'),field('sonnet','Sonnet model name','Name on the gateway'))
+      const save=el('button',{className:'b main',textContent:'Save',disabled:true})
+      const form=el('form',{className:'rows'},div('row',div('grow',t('h2','',p.name),t('p','small soft',p.repo)),save),div('line',choice('subscription','Claude subscription','The plan signed in on this machine. Agents and your own sessions share its limit.',div('steps',...['No key needed','No extra cost','Stops when the limit is used up'].map(x=>t('span','tag',x)))),choice('litellm','LiteLLM','Pay per use through your gateway. Needs an address, a key and two model names.',extra)),m.from=='environment'&&t('p','k pad lime','AIWF_AUTH is set in the shell that started this page and wins over this choice.'))
+      form.oninput=e=>{editing=true;save.disabled=false;if(extra.contains(e.target))form.elements[name].value='litellm'}
+      form.onsubmit=async e=>{e.preventDefault();save.disabled=true;const d=Object.fromEntries(new FormData(form));try{await api('model',{slug:p.slug,auth:d[name],url:d.url,key:d.key,opus:d.opus,sonnet:d.sonnet});editing=false;was.page=null;say('Saved for '+p.name);load()}catch(x){say(x.message);save.disabled=false}}
+      return form}):[empty()])]
+}
+
+// --- working source
+const MODES={pilot:['A person moves a Plane card to Todo, the watcher hands it to Claude.',['Todo','In Queue','In Progress','PR','Done']],'sky-team':['The watcher reads wiki pages and Slack messages and hands them to Claude.',['Wiki or Slack','Claude','UAT','Approval','PROD']]}
+function source(){
+  return[div('head',div('grow',t('h1','','Working Source'),t('p','small soft','Where each repo gets its work.'))),
+    ...(S.projects.length?S.projects.map(p=>div('rows',div('row',div('grow',t('h2','',p.name),t('p','small soft',p.repo))),div('line',...Object.entries(MODES).map(([m,[text,steps]])=>{const on=p.mode==m,from=p.sources[m]
+      return div('k panel '+(on?'lime':''),div('row',t('span','tag',on?'Active':from?'Standby':'Not set up')),t('div','big',m),t('p','',text),from&&t('p','',from.join(', ')),div('steps',...steps.map(x=>t('span','tag',x))))})))):[empty()])]
+}
+function other(force){const k=page();if(editing&&k=='model'&&!force)return;if(!force&&!fresh('page',[k,k=='machine'?M:S?.projects]))return
+  if(k!='machine'&&!S)return;const y=$('#page').firstChild?.scrollTop;$('#page').replaceChildren(el('div',{},...({machine,model,source})[k]().filter(Boolean)));if(was.on==k)$('#page').firstChild.scrollTop=y;was.on=k}
+
+function draw(){side();const s=page()=='screen';$('#sessions').hidden=!s||!S;$('#page').hidden=s;if(s){if(S)sessions()}else if(page()=='session')terms();else other()}
+addEventListener('resize',()=>{if(S&&page()=='screen')sessions();else if(page()=='session')terms()})
+async function load(){
+  try{const on=page()=='session',[a,b]=await Promise.all([api('state'),on&&api('terminals')]);S=a;if(on)T=b;$('#live').textContent=''
+    const j=S.job;if(j&&plan=='job'){$('#plan').textContent=j.lines.join('\n')+(j.state=='working'?' …':'');if(j.state!='working'){plan=null;if(j.state=='done')choose(j.slug);else{$('#preview').hidden=false;say('Not finished. Fix the problem and try again; finished steps are kept.')}}}
+    draw()}catch(e){$('#live').textContent='Not connected'}
+}
+let at=0
+async function measure(){if(document.hidden||Date.now()-at<(page()=='machine'?3500:14000))return;at=Date.now();try{M=await api('machine');hist.push({cpu:M.cpu,mem:100*M.mem_used/M.mem_total});hist=hist.slice(-60);draw()}catch(e){}}
+
+// --- add a repo
+document.querySelectorAll('[data-close]').forEach(b=>{b.type='button';b.onclick=()=>b.closest('dialog').close()})
+const F=$('#f').elements,reset=()=>{$('#plan').hidden=$('#create').hidden=true;$('#preview').hidden=false},data=()=>Object.fromEntries(new FormData($('#f')))
+function addRepo(){if(plan!='job'){reset();if(!F.workspace.value)F.workspace.value=(S.projects.map(p=>p.sources.pilot?.[0]).find(Boolean)||'').match(/^Plane ([\w-]+)\//)?.[1]||''}$('#onboard').showModal()}
+$('#f').oninput=e=>{reset();if(e.target==F.name||e.target==F.key)e.target.dataset.mine=1
+  if(e.target==F.repo){const n=F.repo.value.trim().replace(/\.git$|\/$/,'').split('/').pop()||'';if(!F.name.dataset.mine)F.name.value=n;if(!F.key.dataset.mine)F.key.value=n.replace(/[^a-z0-9]/gi,'').replace(/^\d+/,'').slice(0,5).toUpperCase()}}
+$('#f').onsubmit=e=>{e.preventDefault();$('#preview').click()}
+$('#preview').onclick=async e=>{if(!$('#f').reportValidity())return;const b=e.target;b.disabled=true;b.textContent='Checking…'
+  try{const d=await api('preview',data());$('#plan').textContent=d.steps.join('\n');$('#create').hidden=false;b.hidden=true}catch(x){$('#plan').textContent=x.message}
+  $('#plan').hidden=false;b.disabled=false;b.textContent='Check and preview'}
+$('#create').onclick=async()=>{try{await api('onboard',data());plan='job';$('#create').hidden=true;load()}catch(e){say(e.message)}}
+
+const themed=()=>$('#theme').textContent=document.documentElement.dataset.theme=='dark'?'Light mode':'Dark mode'
+$('#theme').onclick=()=>{const d=document.documentElement.dataset;d.theme=d.theme=='dark'?'light':'dark';store.set('theme',d.theme);themed()}
+themed();onhashchange=()=>{editing=false;was.page=null;draw();if(page()=='screen')fit();if(page()=='session')load();measure()}
+load();measure();setInterval(load,4000);setInterval(measure,1000);setInterval(pull,1000)
+</script>
+</html>

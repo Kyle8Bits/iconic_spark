@@ -1,95 +1,107 @@
-# Spec: hai công tắc `mode` và `auth`
+# Spec: the two switches `mode` and `auth`
 
-Cách dùng: [`../MODES.md`](../MODES.md). File này ghi hệ thống **phải** hoạt động thế nào; sửa script thì sửa cả ở đây.
+How to use them: [`../MODES.md`](../MODES.md). This file says how the system **must** behave; change it together with the scripts.
 
-## 1. Mục tiêu
+## 1. Goals
 
-- Một project đổi được nguồn việc (`mode`) và cách gọi model (`auth`) nhiều lần, mỗi lần một lệnh.
-- Hai công tắc không phụ thuộc nhau: không lệnh nào đọc giá trị của công tắc kia để quyết định.
-- Đổi đi rồi đổi về thì cấu hình và phần flow sửa tay trở lại như trước.
+- A project can change its source of work (`mode`) and how agents reach the model (`auth`) any number of times, one command each.
+- The switches do not depend on each other: no command reads one to decide about the other.
+- Switching away and back restores the configuration and the hand-edited flow.
 
-Ngoài phạm vi: chạy hai mode cùng lúc cho một project; chuyển việc đang dở từ wiki sang Plane hoặc ngược lại;
-đổi model hay tài khoản của phiên điều phối.
+Out of scope: two modes at once for one project; moving unfinished work from the wiki to Plane or back;
+changing the model or account of the orchestrator session.
 
-## 2. Nơi lưu
+## 2. Where they are stored
 
 | | `mode` | `auth` |
 |---|---|---|
-| Biến | `AIWF_MODE` | `AIWF_AUTH` |
-| Giá trị đang chạy | `~/.config/ai-workflow/projects/<slug>.creds` | file đó, rồi `~/.config/ai-workflow/credentials` |
-| Không có thì là | `sky-team` | `litellm` |
-| Ai đọc | wrapper của watcher, `check_prereqs.sh`, `switch.py` | `run_worker.sh`, `check_prereqs.sh`, `switch.py` |
-| Ghi thêm ở | `"mode"` trong profile, flow skill | không |
+| Variable | `AIWF_MODE` | `AIWF_AUTH` |
+| Live value | `~/.config/ai-workflow/projects/<slug>.creds` | that file, then `~/.config/ai-workflow/credentials` |
+| When absent | `sky-team` | `litellm` |
+| Read by | watcher wrappers, `check_prereqs.sh`, `switch.py` | `run_worker.sh`, `check_prereqs.sh`, `switch.py` |
+| Also written to | `"mode"` in the profile, the flow skill | nothing |
 
-- Biến môi trường cùng tên thắng file.
-- `"mode"` trong profile là giá trị lúc dựng. Lệch với `AIWF_MODE` thì scaffold dừng và chỉ sang `switch.py`.
-- Điều phối gọi `run_worker.sh` với `--creds` của project, nếu không thì lựa chọn riêng của project không được đọc.
-- `run_worker.sh` còn nhận `keychain:<service>` và `env`; `switch.py` không đặt hai giá trị này.
+- An environment variable of the same name wins over the files.
+- `"mode"` in the profile is the value at setup. If it differs from `AIWF_MODE`, the scaffold stops and points to `switch.py`.
+- The orchestrator calls `run_worker.sh` with the project's `--creds`; otherwise the project's own choice would not be read.
+- `run_worker.sh` also accepts `keychain:<service>` and `env`; `switch.py` does not set those.
 
-## 3. Bốn tổ hợp
+## 3. The four combinations
 
 | | `litellm` | `subscription` |
 |---|---|---|
-| `sky-team` | wiki/Slack, agent qua gateway (bản gốc) | wiki/Slack, agent dùng gói Claude |
-| `pilot` | Plane, agent qua gateway | Plane, agent dùng gói Claude |
+| `sky-team` | wiki/Slack, agents through the gateway (the original) | wiki/Slack, agents on the Claude plan |
+| `pilot` | Plane, agents through the gateway | Plane, agents on the Claude plan |
 
-## 4. Đổi mode
+## 4. Changing the mode
 
-Điều kiện, sai một điều là thoát mã 1 và không đổi gì:
+Conditions. If one fails, exit with code 1 and change nothing:
 
-1. Profile có nguồn của mode đích. `pilot` còn cần nhánh UAT khác nhánh production.
-2. Wrapper watcher của mode đích đã có. `pilot` còn cần `./board`, và `./board check` phải đạt.
-3. Tìm được phần flow hiện tại trong flow skill: từ tiêu đề đầu tiên của nó tới `## Project rules`.
-4. Sang `sky-team` mà không có `--keep-pending`: `--init` của các watcher wiki / Slack chạy được. Bước này ghi
-   trạng thái "đã xem" của watcher, và là thứ duy nhất có thể đã đổi nếu watcher sau nó báo lỗi.
+1. The profile has the source of the target mode.
+2. The watcher wrappers of the target mode exist. `pilot` also needs `./board`, and `./board check` must pass.
+3. The current flow part is found in the flow skill: from its first heading to `## Project rules`.
+4. To `sky-team` without `--keep-pending`: `--init` of the wiki / Slack watchers works. This writes the watchers'
+   "seen" state, the only thing that may already have changed if a later watcher fails.
 
-Sau đó, theo thứ tự:
+Then, in this order:
 
-1. Cất phần flow hiện tại vào `flow.<mode cũ>.md`.
-2. Thay phần flow bằng `flow.<mode mới>.md` nếu có, không thì từ mẫu. Cập nhật dòng Mode, Sources và các tiền tố trong mô tả.
-3. Ghi `"mode"` vào profile.
-4. Ghi `AIWF_MODE`. Dòng này ghi cuối vì nó là thứ bật watcher mới và tắt watcher cũ.
+1. Save the current flow part as `flow.<old mode>.md`.
+2. Replace it with `flow.<new mode>.md` if there is one, else from the template. Update the Mode and Sources rows and the
+   prefixes in the description.
+3. Write `"mode"` in the profile.
+4. Write `AIWF_MODE`. It comes last because it is what turns the new watcher on and the old one off.
 
-Watcher của cả hai mode luôn nằm trong cron. Wrapper so `AIWF_MODE` với mode của mình, khác thì thoát 0 và không in gì.
-Nhờ vậy đổi mode không đụng cron, và không lúc nào hai nguồn cùng giao việc.
+The watchers of both modes stay in cron. A wrapper compares `AIWF_MODE` with its own mode and, if they differ, exits 0
+without output. So switching never touches cron, and two sources never hand over work at the same time.
 
-## 5. Đổi auth
+## 5. Changing auth
 
-1. `subscription`: `claude auth status` phải đạt. `litellm`: đủ bốn khóa `AIWF_LITELLM_*`, `AIWF_*_MODEL`. Chỉ kiểm tra khóa có giá trị,
-   không in giá trị và không gọi thử gateway.
-2. Ghi `AIWF_AUTH` vào creds của project. Không dòng nào khác đổi, quyền file giữ 600.
-3. Áp dụng từ agent tiếp theo.
+1. `subscription`: `claude auth status` must pass. `litellm`: all four keys, `AIWF_LITELLM_*` and `AIWF_*_MODEL`, must have
+   a value. Values are not printed and the gateway is not called.
+2. Write `AIWF_AUTH` in the project creds file. No other line changes and the file stays at mode 600.
+3. It applies from the next agent on.
 
 ## 6. Mode `pilot`
 
-Một workspace Plane dùng chung, mỗi repo code một project. Nhánh `uat` = Done + UAT, nhánh `main` = Done.
+One shared Plane workspace, one project per code repo. Branch `uat` = Done + UAT, branch `main` = Done.
+Tickets and card comments are in English unless a person asks for another language.
 
-| Từ | Sang | Ai |
+| From | To | Who |
 |---|---|---|
-| Backlog | Todo | người |
+| Backlog | Todo | a person |
 | Todo | In Queue | watcher |
-| In Queue | In Progress, Escalation | điều phối |
-| In Progress | PR, Escalation | điều phối |
-| PR | UAT, In Progress, Escalation | điều phối |
-| UAT | Done, In Progress, Escalation | điều phối |
-| Escalation | In Progress | điều phối (khi được trả lời ngay trong phiên) |
-| bất kỳ | Todo, Backlog, Cancel | người |
+| In Queue | In Progress, Escalation | orchestrator |
+| In Progress | PR, Escalation | orchestrator |
+| PR | UAT, In Progress, Escalation | orchestrator |
+| UAT | Done, In Progress, Escalation | orchestrator |
+| Escalation | In Progress | orchestrator (when answered directly in the session) |
+| any | Todo, Backlog, Cancel | a person |
 
-- `./board move` từ chối mọi bước khác. Escalation cần câu hỏi. Done cần bản duyệt `approved` có ghi đúng mã card.
-  Đây là rào chắn trong script; người có token vẫn kéo được trên Plane.
-- Cột `Cancelled` / `Canceled` có sẵn của Plane được dùng làm Cancel.
-- Watcher giao một card mỗi lần, khi không có card nào ở In Progress hoặc PR. Thứ tự: ưu tiên, rồi card cũ hơn.
-- Card đã giao mà vẫn ở In Queue sau 30 phút thì giao lại và báo. Bị kéo về Todo thì giao lại ngay khi tới lượt.
-- Card đang làm bị Cancel, kéo về Backlog hoặc xoá thì điều phối được báo dừng trước khi nhận card khác.
-- Phiên điều phối chưa sẵn sàng: báo một lần, giữ nguyên card và thử lại ở lượt sau.
-- Lên PROD là cả cột UAT. Card lỗi phải revert khỏi `uat` trước.
+- `./board move` refuses every other step. Escalation needs the question. Done needs an `approved` record that names the card.
+  This is a guard in the script; anyone with a token can still move cards in Plane.
+- Plane's own `Cancelled` / `Canceled` column is used as Cancel.
+- The watcher hands over one card at a time, when no card is In Progress or PR. Order: priority, then the older card.
+- A card handed over but still In Queue after 30 minutes is handed over again, with a message. Moved back to Todo, it is
+  handed over again as soon as its turn comes.
+- When a card being worked on is cancelled, moved back to Backlog or deleted, the orchestrator is told to stop before it
+  gets another card.
+- Orchestrator session not ready: say so once, leave the card, try again on the next run.
+- A PROD release is the whole UAT column. A failed card is reverted from `uat` first.
 
-## 7. Kiểm chứng
+**Without UAT:** the profile gives `integration` and `production` the same branch (for example `dev`). The board has no UAT
+column, PR goes straight to Done, and Done means the PR is merged into that branch: `./board move <card> Done --pr <url>`
+asks GitHub and only accepts a merged PR of the right repo and branch with the card key in its title or branch name. No
+release approval is needed. The orchestrator does not touch other environment branches.
 
-| Yêu cầu | Test |
+**Who merges:** with `"merge": "person"` in the profile the orchestrator stops at a green PR and waits. Without it, the
+orchestrator merges when CI is green. This is a rule in the flow skill, not a technical lock.
+
+## 7. Verification
+
+| Requirement | Test |
 |---|---|
-| 4 tổ hợp, đổi cái này không đổi cái kia | `test_setup.py` `test_switches_are_independent` |
-| Đổi đi đổi về giữ phần sửa tay, chỉ một nguồn chạy | `test_mode_there_and_back_keeps_edits` |
-| Chưa sẵn sàng thì không đổi gì | `test_not_ready_changes_nothing` |
-| Scaffold không đè mode đang chạy | `test_scaffold_refuses_a_hand_edited_mode` |
-| Mục 6 | `test_plane.py` |
+| Four combinations, one switch never changes the other | `test_setup.py` `test_switches_are_independent` |
+| There and back keeps hand edits, only one source runs | `test_mode_there_and_back_keeps_edits` |
+| Not ready changes nothing | `test_not_ready_changes_nothing` |
+| The scaffold does not override the running mode | `test_scaffold_refuses_a_hand_edited_mode` |
+| Section 6 | `test_plane.py` |

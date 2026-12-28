@@ -7,7 +7,7 @@ you do yourself and the few things only a person does.
 - Skills: `.claude/skills/` (start with `ai-workflow-setup`). Sample profile:
   `ai-workflow-setup/assets/profiles/example.json` (mode sky-team: wiki/Slack) and `example-pilot.json`
   (mode pilot: Plane board). Changing mode or model access: `docs/MODES.md`, rules in
-  `docs/specs/modes.md` (keep it in step with the scripts). No project is registered yet.
+  `docs/specs/modes.md` (keep it in step with the scripts). Registered: `ghsisa-ifm` (pilot, no UAT).
 - Keys: names and how to obtain them in `ai-workflow-setup/references/keys-and-access.md`. Never
   print, commit or ask for a secret value in chat.
 - Diagrams: `docs/diagrams/` (edit the `.excalidraw` files on excalidraw.com, then export).
@@ -16,4 +16,4 @@ you do yourself and the few things only a person does.
   CI runs the same suite plus shellcheck on Linux and macOS.
 - Hosts run a copy of this repo (`~/.config/ai-workflow/kit` on the Mac mini): after a merge, copy
   it there again, or the LaunchAgent keeps running the old scripts.
-- Reply to people in Vietnamese; code, comments and commits in English.
+- Reply to people in Vietnamese; docs, tickets, code, comments and commits in English.

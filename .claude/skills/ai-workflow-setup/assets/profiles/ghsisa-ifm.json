@@ -1,0 +1,64 @@
+{
+  "slug": "ghsisa-ifm",
+  "display": "GHSISA IFM",
+  "mode": "pilot",
+  "repo": "Atlas-Data-Team/ghsisa-ifm",
+  "workroot": "~/work",
+  "branches": {
+    "integration": "dev",
+    "production": "dev"
+  },
+  "merge": "person",
+  "sources": {
+    "plane": {
+      "workspace": "iconicspark",
+      "project": "IFM",
+      "every": "2m"
+    }
+  },
+  "approver_slack_id": "",
+  "notify_channel": "",
+  "test_db": null,
+  "tests": [
+    "npm ci",
+    "npm run lint",
+    "npx tsc --noEmit -p .",
+    "npm test",
+    "npm run build && node scripts/check-user-js.mjs"
+  ],
+  "ci_checks": [
+    "ci"
+  ],
+  "deploy": {
+    "platform": "vercel",
+    "uat": "https://ghsisa-dev.metasolutions.ai (branch dev, shared by the whole team)",
+    "prod": "not part of this workflow: the team promotes dev -> stg -> prepro -> main",
+    "check": "After the merge a bot commits `Release vX.Y.Z` on dev; wait until https://ghsisa-dev.metasolutions.ai/api/health reports that version"
+  },
+  "keys": [
+    {
+      "name": "PLANE_API_TOKEN",
+      "store": "keychain plane-api-token",
+      "for": "Plane board: watcher and ./board"
+    },
+    {
+      "name": "Claude login",
+      "store": "claude auth login (AIWF_AUTH=subscription)",
+      "for": "agents and orchestrator"
+    },
+    {
+      "name": "GitHub",
+      "store": "gh auth (keyring)",
+      "for": "push and PR"
+    }
+  ],
+  "rules": [
+    "Read the repo's CLAUDE.md, docs/standards/ and the related spec in docs/contracts/ before work. Behaviour change updates the docs in the same PR.",
+    "Branch `feature/<card>-<short-name>` or `fix/<card>-<short-name>` from dev, card in lower case (`feature/ifm-12-loc-du-an`). Commits: `type(ifm12): mo ta tieng viet khong dau`.",
+    "Never edit `version` in package.json: a bot raises it after each merge into dev.",
+    "`dev` is shared by the whole team. Never push to it directly, and never touch stg, prepro or main.",
+    "GHSISA-<number> tickets belong to the team's own Plane. Do not use such a number for a card of this board.",
+    "Money, transaction status and deadlines: read docs/standards/backend.md section 8 first. Sources of requirements that disagree -> Escalation.",
+    "Decisions are already in the prompt: agents do not stop to brainstorm or ask; what is missing goes in the report as blocked."
+  ]
+}

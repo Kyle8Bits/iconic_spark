@@ -23,7 +23,10 @@ Two modes, set by `"mode"` in the profile:
 | Mode | Work comes from | Progress shows on |
 |---|---|---|
 | `sky-team` (default) | wiki pages and comments, Slack | wiki result page, Telegram/Slack |
-| `pilot` | a Plane board: cards a person put in Todo | the card's column and comments; needs a UAT branch |
+| `pilot` | a Plane board: cards a person put in Todo | the card's column and comments |
+
+Pilot without UAT: give `integration` and `production` the same branch; merged is Done. `"merge": "person"`
+keeps merging for a person. `"test_db": null` when the tests bring their own database.
 
 How agents reach the model is a second, independent switch (`AIWF_AUTH`: `litellm` or `subscription`).
 To see or change either one, use `scripts/switch.py` (never edit `"mode"` by hand on a scaffolded project);

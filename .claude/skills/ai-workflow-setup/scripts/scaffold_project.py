@@ -68,14 +68,18 @@ def check_mode(pr):
     p = src.get("plane") or {}
     if not re.fullmatch(r"[\w-]+|<[^<>]+>", p.get("workspace", "")) or not re.fullmatch(r"\w+", p.get("project", "")):
         sys.exit("a Plane board needs sources.plane.workspace (slug) and sources.plane.project (the WID in WID-12)")
-    if mode == "pilot" and pr["branches"]["integration"] == pr["branches"]["production"]:
-        sys.exit("pilot mode needs a UAT branch: branches.integration must differ from branches.production")
     return mode
+
+
+def has_uat(pr):
+    """Same integration and production branch = no UAT: merged is done."""
+    return pr["branches"]["integration"] != pr["branches"]["production"]
 
 
 def plane_args(pr):
     p = pr["sources"]["plane"]
-    return f"--workspace {shlex.quote(p['workspace'])} --project {p['project']}"
+    done_on = "" if has_uat(pr) else " --done-on " + shlex.quote(f"{pr['repo']}:{pr['branches']['integration']}")
+    return f"--workspace {shlex.quote(p['workspace'])} --project {p['project']}{done_on}"
 
 
 def load_profile(ref):
@@ -113,6 +117,10 @@ def context(pr, workroot):
     db = pr.get("test_db") or {}
     dep = pr.get("deploy") or {}
     return {
+        # flags for {{#flag}}...{{/flag}} blocks in the templates
+        "uat": has_uat(pr), "no_uat": not has_uat(pr), "db": pr.get("test_db", {}) is not None,
+        "person_merges": pr.get("merge") == "person", "agent_merges": pr.get("merge") != "person",
+        "branch_path": " -> ".join(dict.fromkeys(f"`{b}`" for b in (pr["branches"]["integration"], pr["branches"]["production"]))),
         "mode": mode, "triggers": TRIGGERS[mode],
         "plane_project": (src.get("plane") or {}).get("project", ""),
         "slug": pr["slug"], "display": pr.get("display", pr["slug"]), "repo": pr["repo"],
@@ -132,6 +140,7 @@ def context(pr, workroot):
 
 def render(template, ctx):
     text = (ASSETS / template).read_text(encoding="utf-8")
+    text = re.sub(r"\{\{#(\w+)\}\}(.*?)\{\{/\1\}\}", lambda m: m.group(2) if ctx[m.group(1)] else "", text, flags=re.S)
     out = re.sub(r"\{\{(\w+)\}\}", lambda m: ctx.get(m.group(1), m.group(0)), text)
     left = re.findall(r"\{\{\w+\}\}", out)
     if left:
@@ -301,12 +310,13 @@ def main(argv=None):
     print("\nNext, by hand (read each before running):")
     if not Path(ctx["repo_dir"]).exists():
         print(f"  gh repo clone {pr['repo']} {ctx['repo_dir']}")
-    print(f"  docker run -d --name {ctx['db_container']} -p {ctx['db_port']}:5432 -e POSTGRES_PASSWORD=<local-only> {ctx['db_image']}")
+    if ctx["db"]:
+        print(f"  docker run -d --name {ctx['db_container']} -p {ctx['db_port']}:5432 -e POSTGRES_PASSWORD=<local-only> {ctx['db_image']}")
     print(f"  $EDITOR {creds_file}                      # fill the values")
     print(f"  bash {HERE}/check_prereqs.sh --creds {ctx['creds']}")
     if plane:
         print(f"  {wt}/board setup --name {shlex.quote(ctx['display'])}   # shows what it would create in Plane; then --apply")
-        print(f"  git -C {ctx['repo_dir']} ls-remote --exit-code origin {ctx['integration']}   # the UAT branch must exist")
+        print(f"  git -C {ctx['repo_dir']} ls-remote --exit-code origin {ctx['integration']}   # this branch must exist")
         print(f"  AIWF_MODE=pilot bash {hermes}/{pr['slug']}-plane-watch.sh --dry-run")
     for name in wraps:
         if mode == "sky-team" and name.endswith(("wiki-watch.sh", "slack-watch.sh")):

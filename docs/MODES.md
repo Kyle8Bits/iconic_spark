@@ -1,79 +1,82 @@
-# Đổi mode và đổi cách gọi model
+# Changing the mode and how agents reach the model
 
-Mỗi project có **hai công tắc độc lập**. Đổi cái này không ảnh hưởng cái kia, cả 4 tổ hợp đều chạy được.
+Every project has **two independent switches**. Changing one never affects the other; all four combinations work.
 
-| Công tắc | Trả lời câu hỏi | Giá trị | Mặc định |
+| Switch | Answers | Values | Default |
 |---|---|---|---|
-| **mode** | Việc đến từ đâu? | `sky-team`: wiki, Slack · `pilot`: board Plane | `sky-team` |
-| **auth** | Agent gọi model bằng gì? | `litellm`: API qua gateway · `subscription`: gói Claude của máy | `litellm` |
+| **mode** | Where does work come from? | `sky-team`: wiki, Slack · `pilot`: a Plane board | `sky-team` |
+| **auth** | How do agents reach the model? | `litellm`: API through the gateway · `subscription`: the machine's Claude plan | `litellm` |
 
-Quy tắc chi tiết và lý do: [`specs/modes.md`](specs/modes.md).
+Exact rules and reasons: [`specs/modes.md`](specs/modes.md).
 
-## Lệnh
+## Commands
 
 ```bash
 cd ~/work/iconic_spark/.claude/skills/ai-workflow-setup/scripts
 
-python3 switch.py --profile <slug>                       # xem cả hai đang ở đâu
-python3 switch.py --profile <slug> --mode pilot          # sang Plane
-python3 switch.py --profile <slug> --mode sky-team       # về wiki / Slack
-python3 switch.py --profile <slug> --auth subscription   # sang gói Claude
-python3 switch.py --profile <slug> --auth litellm        # về API
+python3 switch.py --profile <slug>                       # show both
+python3 switch.py --profile <slug> --mode pilot          # to Plane
+python3 switch.py --profile <slug> --mode sky-team       # back to wiki / Slack
+python3 switch.py --profile <slug> --auth subscription   # to the Claude plan
+python3 switch.py --profile <slug> --auth litellm        # back to the API
 ```
 
-Lệnh kiểm tra bên đích trước. Nếu thiếu gì, nó nói rõ thiếu gì và **không đổi gì cả**.
+The command checks the target first. If something is missing, it says what and **changes nothing**.
 
-## Đổi mode
+## Changing the mode
 
-**Chuẩn bị, chỉ một lần cho mỗi project:**
+**Prepare, once per project:**
 
-1. Khai cả hai nguồn trong profile `<slug>.json`. `"mode"` chọn nguồn đang chạy, nguồn kia nằm chờ:
+1. Put both sources in the profile `<slug>.json`. `"mode"` picks the active one; the other waits:
    ```json
    "mode": "sky-team",
    "branches": {"integration": "uat", "production": "main"},
    "sources": {
      "wiki": {"collection": "<id>", "authors": ["<BA>"], "every": "10m"},
      "slack": null,
-     "plane": {"workspace": "<slug workspace>", "project": "WID", "every": "2m"}
+     "plane": {"workspace": "<workspace slug>", "project": "WID", "every": "2m"}
    }
    ```
-2. Chạy `python3 scaffold_project.py --profile <slug>`. File đã có được giữ nguyên, chỉ thêm phần thiếu.
-3. Có Plane thì chạy `./board setup --name "<tên>"` trong workdir, xem danh sách, rồi thêm `--apply` để tạo.
-4. Đăng ký **cả hai** watcher vào cron theo lệnh mà bước 2 in ra. Sau này không phải sửa cron nữa.
+2. Run `python3 scaffold_project.py --profile <slug>`. Existing files are kept; only what is missing is added.
+3. With Plane: run `./board setup --name "<name>"` in the work dir, read the list, then add `--apply` to create it.
+4. Register **both** watchers in cron with the commands step 2 printed. Cron never needs another change.
 
-**Mỗi lần đổi:**
+**Each time:**
 
-1. Để việc đang làm chạy xong, hoặc dừng nó. Lệnh đổi mode không dừng agent và không chuyển việc sang nguồn mới.
-2. Chạy `switch.py --profile <slug> --mode ...`.
-3. Nhắn phiên điều phối đọc lại flow skill (lệnh in sẵn câu cần nhắn).
+1. Let the work in progress finish, or stop it. Switching does not stop agents or move work to the new source.
+2. Run `switch.py --profile <slug> --mode ...`.
+3. Tell the orchestrator to read its flow skill again (the command prints the sentence to send).
 
-| Khi đổi sang | Điều cần biết |
+| When you switch to | Know that |
 |---|---|
-| `pilot` | Card đang ở Todo được nhận ngay ở lượt quét đầu. Dọn cột Todo trước nếu chưa muốn chạy. |
-| `sky-team` | Thay đổi trên wiki / Slack trong lúc ở `pilot` được coi là đã xem. Muốn nhận cả chúng thì thêm `--keep-pending`. Card còn trên Plane nằm yên đó. |
+| `pilot` | Cards already in Todo are taken on the first run. Clear Todo first if they should wait. |
+| `sky-team` | Wiki / Slack changes made while in `pilot` count as seen. Add `--keep-pending` to receive them too. Cards left on Plane stay where they are. |
 
-Phần flow bạn tự sửa trong skill không mất: mỗi mode có bản riêng (`flow.<mode>.md`), đổi về là có lại.
+Your own edits to the flow are not lost: each mode has its copy (`flow.<mode>.md`), which comes back when you switch back.
 
-## Đổi auth
+Project without UAT: give `integration` and `production` the same branch. The board then has no UAT column and merged is Done.
+To merge yourself instead of letting the agent do it, add `"merge": "person"`.
 
-| Khi đổi sang | Cần có |
+## Changing auth
+
+| When you switch to | You need |
 |---|---|
-| `subscription` | Đã chạy `claude auth login` trên máy chạy agent |
-| `litellm` | `AIWF_LITELLM_URL`, `AIWF_LITELLM_KEY`, `AIWF_OPUS_MODEL`, `AIWF_SONNET_MODEL` trong file credentials |
+| `subscription` | `claude auth login` done on the machine that runs the agents |
+| `litellm` | `AIWF_LITELLM_URL`, `AIWF_LITELLM_KEY`, `AIWF_OPUS_MODEL`, `AIWF_SONNET_MODEL` in a credentials file |
 
-- Có hiệu lực từ agent **khởi động tiếp theo**. Agent đang chạy giữ cách cũ.
-- Phiên điều phối luôn dùng đăng nhập Claude của máy, không theo công tắc này.
-- Với `subscription`, agent và điều phối dùng chung hạn mức. Hết hạn mức thì cả hai cùng dừng.
-- Đặt mặc định cho mọi project: ghi `AIWF_AUTH=...` vào `~/.config/ai-workflow/credentials`. Project nào đã chọn riêng thì vẫn theo lựa chọn riêng.
-- Chỉ đổi cho một agent: `run_worker.sh --auth ...`.
+- It applies from the **next** agent that starts. Running agents keep what they started with.
+- The orchestrator always uses the machine's Claude login; this switch does not affect it.
+- With `subscription`, agents and orchestrator share one usage limit. When it runs out, both stop.
+- Default for all projects: put `AIWF_AUTH=...` in `~/.config/ai-workflow/credentials`. A project's own choice wins over it.
+- For one agent only: `run_worker.sh --auth ...`.
 
-## Xử lý lỗi
+## Troubleshooting
 
-| Hiện tượng | Cách làm |
+| Symptom | What to do |
 |---|---|
-| `not ready, missing: ...` | Chạy lại `scaffold_project.py --profile <slug>` rồi làm các lệnh nó in ra |
-| `not ready, the Plane board` | `./board setup` để xem thiếu cột / label nào, rồi `--apply` |
-| `not ready: cannot find the ... flow` | Tiêu đề đầu của phần flow, hoặc `## Project rules`, trong flow skill đã bị đổi. Sửa lại đúng tên |
-| scaffold báo `runs in mode X but the profile says Y` | `"mode"` trong profile bị sửa tay. Đổi bằng `switch.py` |
-| Đổi rồi mà watcher không nhận việc | `switch.py --profile <slug>` xem mode, rồi `hermes cron list` xem job của mode đó đã đăng ký chưa |
-| Đổi auth mà không ăn | Dòng `auth:` ghi `(environment)` nghĩa là biến `AIWF_AUTH` trong shell đang thắng: `unset AIWF_AUTH` |
+| `not ready, missing: ...` | Run `scaffold_project.py --profile <slug>` again, then the commands it prints |
+| `not ready, the Plane board` | `./board setup` shows the missing columns / labels; add `--apply` |
+| `not ready: cannot find the ... flow` | The first heading of the flow part, or `## Project rules`, was renamed in the flow skill. Restore it |
+| scaffold says `runs in mode X but the profile says Y` | `"mode"` was edited by hand in the profile. Use `switch.py` |
+| Switched, but the watcher takes no work | `switch.py --profile <slug>` shows the mode; `hermes cron list` shows whether that mode's job is registered |
+| Changing auth has no effect | `auth: ... (environment)` means `AIWF_AUTH` in the shell wins: `unset AIWF_AUTH` |
