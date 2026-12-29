@@ -65,6 +65,37 @@ Host mini
 [`GETTING-STARTED.md`](GETTING-STARTED.md) goes on from here: the Plane token, **Add repo**, the ticket plugin, and Telegram
 with its Merge button.
 
+## Let other people watch a card
+
+In a project's session, **Copy live link** under a card copies the address of a read-only page. It needs no sign-in, updates
+every few seconds, and nothing can be typed or pressed there.
+
+| Card is in | The page shows |
+|---|---|
+| Todo, In Queue, In Progress, UAT | the column and the live screen of the project's Claude session |
+| PR | the same, and "Ask your Techlead to allow the merge on Telegram" |
+| Escalation | "This ticket needs Techlead escalation" |
+| Done | "This ticket is done and merged" |
+| Cancel | "This ticket was cancelled" |
+
+- **The screen is public to whoever has the link**, and they can pass it on. It can show code, file names, customer names and
+  what you type. Values from the credentials files and texts that look like a key are replaced by `(hidden)`, but that
+  cannot catch everything: do not show secrets in a session that people watch.
+- The session has one screen for all its cards. While a card waits, the page shows the card that is worked on and says so.
+- A link does not expire. **End link** closes it for good; a new copy has a new address.
+- The control page must be running.
+
+**Publish it.** These pages have their own port on 127.0.0.1: the port of the control page + 100, so 8887
+(`AIWF_STATUS_PORT` changes it). Until you publish that port, a link opens only on the agent machine. Point an https tunnel
+(Tailscale Funnel, Cloudflare Tunnel) at `http://127.0.0.1:8887` and put the public address in `.env` of this folder:
+
+```
+AIWF_STATUS_URL=https://<public address>
+```
+
+From then on every new card gets its link in a comment on Plane, within a minute of being created. Older cards get one when
+they are in Todo or further. Everyone who can read the card has the link. Publish only this port, never 8787.
+
 ## Every day
 
 | To | Run on the agent machine |
@@ -87,7 +118,8 @@ on the agent machine (after `ssh`). Leave it with Ctrl+B, then D; the session ke
 - After 5 wrong passwords in a row nobody can try for a minute.
 - On a shared machine, sign in only while your page runs: when it is closed, another account can take the port and show a
   copy of the sign-in page.
-- The page listens on 127.0.0.1 only. Do not publish the port with a proxy or a public tunnel; use SSH.
+- The page listens on 127.0.0.1 only. Do not publish its port with a proxy or a public tunnel; use SSH. Only the port of the
+  [live links](#let-other-people-watch-a-card) is made to be public.
 
 ## When something is wrong
 

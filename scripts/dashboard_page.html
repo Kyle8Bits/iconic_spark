@@ -214,15 +214,20 @@ function detail(s){
 }
 const DOT={Escalation:'on-lime','In Progress':'cpu',PR:'lilac',UAT:'sky'}
 const STAGES=[['Escalation','Needs your answer'],['In Progress','In Progress'],['PR','PR'],['UAT','UAT'],['In Queue','In Queue'],['Todo','Todo']]
+const linked=(p,k)=>S.links.some(l=>l.slug==p.slug&&l.card==k)
+async function share(b,p,card){b.disabled=true
+  try{const r=await api('share',{slug:p.slug,card})
+    try{await navigator.clipboard.writeText(r.url);say(r.public?'Copied. Anyone with this link can watch '+card+' live':'Copied, but this link opens only on this machine: no public address is set yet')}catch(e){prompt('Copy this link',r.url)}
+    await load()}catch(e){say(e.message)}b.disabled=false}
 function rail(p,s){
-  if(!fresh('rail',[p,s.state]))return
+  if(!fresh('rail',[p,s.state,S.links]))return
   const cards=p.board?.cards||[],on=p.session=='running',y=$('#rail').scrollTop
   const box=el('input',{type:'checkbox',role:'switch',checked:p.auto,disabled:!on&&!p.auto});box.onchange=()=>{was.rail=null;act(box,'auto',{slug:p.slug,on:box.checked})}
   $('#rail').replaceChildren(...[p.unfinished&&t('p','k pad lime','Setup is not finished. Ask Claude here to complete the TODO in the flow skill before the first card.'),
     div('k pad',div('row',el('label',{className:'switch grow'},box,'Pick up cards'),on&&btn('Check now',b=>act(b,'check',{slug:p.slug}),'sm')),el('p',{className:'small soft',style:'margin-top:7px',textContent:on||p.auto?'Takes cards from Todo every 2 minutes'+(p.last_watch?'. Last check '+p.last_watch:''):'Start Claude first'})),
     p.agents.length>0&&div('k stage',el('h3',{},t('b','','Agents')),el('div',{},...p.agents.map(a=>div('row',t('span','tag '+(a.alive?'peach':''),a.alive?'Working':'Done'),div('grow',t('div','cut',a.id),t('div','small soft cut',a.alive?a.time:a.report||'')),a.alive&&btn('Stop',b=>sure('Stop agent '+a.id+'?','Its unfinished work stays in its folder.','Stop agent',()=>act(b,'stop-agent',{slug:p.slug,id:a.id})),'sm red'))))),
     p.board?.error?t('p','k pad lime','Plane: '+p.board.error):!p.board&&p.mode=='pilot'&&t('p','k pad','Reading the board…'),
-    ...(p.board&&!p.board.error?STAGES.filter(([c])=>p.board.columns.includes(c)).map(([c,n])=>{const mine=cards.filter(x=>x.column==c);return div('k stage'+(c=='Escalation'&&mine.length?' lime':''),el('h3',{style:DOT[c]?'--dot:var(--'+DOT[c]+')':''},t('span','',n),t('span','num',mine.length)),mine.length>0&&el('div',{},...mine.map(x=>el('a',{className:'card',href:x.url,target:'_blank',rel:'noopener'},t('div','small soft',x.key+(x.priority&&x.priority!='none'?', '+x.priority:'')),x.title))))}):[])].filter(Boolean))
+    ...(p.board&&!p.board.error?STAGES.filter(([c])=>p.board.columns.includes(c)).map(([c,n])=>{const mine=cards.filter(x=>x.column==c);return div('k stage'+(c=='Escalation'&&mine.length?' lime':''),el('h3',{style:DOT[c]?'--dot:var(--'+DOT[c]+')':''},t('span','',n),t('span','num',mine.length)),mine.length>0&&el('div',{},...mine.map(x=>div('',el('a',{className:'card',href:x.url,target:'_blank',rel:'noopener'},t('div','small soft',x.key+(x.priority&&x.priority!='none'?', '+x.priority:'')),x.title),div('row',btn('Copy live link',b=>share(b,p,x.key),'sm'),linked(p,x.key)&&btn('End link',b=>act(b,'unshare',{slug:p.slug,card:x.key}),'sm red'))))))}):[])].filter(Boolean))
   $('#rail').scrollTop=y
 }
 
