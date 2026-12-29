@@ -13,6 +13,7 @@
 - "Pick up cards" runs the project's watcher every 2 minutes while this program runs. It is off
   each time the program starts, so nothing begins to work (and use tokens) by surprise.
 - While a pull request waits for the person, it listens for the Merge button on Telegram (merge_button.py).
+- Status links (status_page.py) are served on a second local port, the only one that may be published.
 - Closing this program stops nothing else: tmux sessions and agents go on.
 """
 import argparse
@@ -41,13 +42,16 @@ sys.path[:0] = [str(SETUP), str(SKILLS / "request-watcher" / "scripts"), str(SKI
 import merge_button  # noqa: E402
 import plane_board as pb  # noqa: E402
 import scaffold_project as sp  # noqa: E402
+import status_page  # noqa: E402
 import switch  # noqa: E402
 import tmux_prompt  # noqa: E402
 
 PROFILES = Path(os.environ.get("AIWF_PROFILES", sp.ASSETS / "profiles"))
 ENV = Path(os.environ.get("AIWF_DASHBOARD_ENV", KIT / ".env"))
+STATUS_URL = "AIWF_STATUS_URL"  # in .env: the public https address that leads to the status port
 PASSWORD, SHORTEST = "AIWF_DASHBOARD_PASSWORD", 8  # its name in .env, and the fewest characters
-WATCH_EVERY, BOARD_EVERY = 120, 45
+WATCH_EVERY, BOARD_EVERY, CARDS_EVERY = 120, 45, float(os.environ.get("AIWF_CARDS_EVERY") or 30)
+LIVE_LINK = "Watch live:"
 SHELLS = tmux_prompt.SHELLS
 KEYS = {"Enter", "Escape", "Up", "Down", "Left", "Right", "Tab", "BTab", "BSpace", "Space", "C-c"}
 MODEL_FIELDS = {"url": "AIWF_LITELLM_URL", "key": "AIWF_LITELLM_KEY", "opus": "AIWF_OPUS_MODEL", "sonnet": "AIWF_SONNET_MODEL"}
@@ -284,6 +288,9 @@ class Control:
             self.known = json.loads(self.known_file.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             self.known = {}
+        self.status_port = 0     # set once the status pages are served
+        self.links = status_page.Links(sp.CONFIG / "state" / "status-links.json", self.live)
+        self.live_lock, self.live_was = threading.Lock(), {}
         self.own = tmux("display-message", "-p", "-t", os.environ["TMUX_PANE"], "#{session_name}").stdout.strip() if "TMUX_PANE" in os.environ else ""
 
     def note(self, slug, text):
@@ -306,7 +313,8 @@ class Control:
                 "session": session_state(slug), "agents": agents(wd), "auto": slug in self.auto,
                 "last_watch": self.last_watch.get(slug, ""), "board": self.boards.get(slug),
                 "unfinished": flow.is_file() and "TODO before the first" in flow.read_text(encoding="utf-8")})
-        return {"projects": rows, "sessions": self.sessions(found), "log": self.log, "job": self.job}
+        return {"projects": rows, "sessions": self.sessions(found), "log": self.log, "job": self.job,
+                "links": self.links.shared()}
 
     def sessions(self, found):
         """Every tmux session of this account, plus those seen before or registered that are off now."""
@@ -362,16 +370,21 @@ class Control:
             out["sky-team"] = old
         return out
 
-    def read_board(self, slug):
+    def plane(self, slug):
+        """The Plane board of a project, or None when it has none."""
         pr = profile(slug)
         src = (pr.get("sources") or {}).get("plane")
         if not src:
             return None
+        done_on = None if sp.has_uat(pr) else f"{pr['repo']}:{pr['branches']['integration']}"
+        creds = f"{sp.CONFIG}/projects/{slug}.creds:{sp.CONFIG}/credentials"
+        return (self.boards.get(slug) or {}).get("_board") or pb.Board(src["workspace"], src["project"], pb.find_token(creds), done_on)
+
+    def read_board(self, slug):
         try:
-            done_on = None if sp.has_uat(pr) else f"{pr['repo']}:{pr['branches']['integration']}"
-            creds = f"{sp.CONFIG}/projects/{slug}.creds:{sp.CONFIG}/credentials"
-            old = self.boards.get(slug) or {}
-            b = old.get("_board") or pb.Board(src["workspace"], src["project"], pb.find_token(creds), done_on)
+            b = self.plane(slug)
+            if not b:
+                return None
             cols = b.columns()
             names = {cols[c]: c for c in SHOWN if c in cols}
             cards = [{"key": x["identifier"], "title": x["name"], "column": names[x["state_id"]], "priority": x.get("priority"),
@@ -381,6 +394,88 @@ class Control:
             return {"columns": [], "cards": [], "error": str(e)[:300]}
         except SystemExit:
             return {"columns": [], "cards": [], "error": "No Plane token on this machine"}
+
+    # --- status links ---
+    def known_secrets(self):
+        """Values in the credentials files of this machine, to keep them off the status pages."""
+        out = set()
+        for f in (ENV, sp.CONFIG / "credentials", *(sp.CONFIG / "projects").glob("*.creds")):
+            try:
+                pairs = [l.partition("=") for l in f.read_text(encoding="utf-8").splitlines()]
+            except (OSError, UnicodeDecodeError):
+                continue
+            out |= {v.strip().strip("'\"") for k, _, v in pairs if re.search(r"TOKEN|KEY|SECRET|PASS", k)}
+        return {v for v in out if len(v) >= 8}
+
+    def live(self, slug):
+        """The screen of a project's session for the status pages; read at most every 2 seconds."""
+        with self.live_lock:
+            at, was = self.live_was.get(slug, (0, None))
+            if time.time() - at < 2:
+                return was
+            now, screen = session_state(slug), ""
+            if now == "running":
+                screen = tmux("capture-pane", "-p", "-J", "-t", f"{slug}:0.0").stdout.rstrip()
+                now = activity(screen)
+                screen = status_page.hide(re.sub(r"(/\?key=)[\w-]+", r"\1(hidden)", screen), self.known_secrets()).replace(str(Path.home()), "~")
+            session = {"working": "Claude is working", "asking": "Claude waits for an answer", "idle": "Claude is idle"}.get(now, "Claude is off")
+            self.live_was[slug] = time.time(), {"session": session, "screen": screen}
+            return self.live_was[slug][1]
+
+    def address(self, token):
+        base = sp.setting(ENV, STATUS_URL).rstrip("/")
+        return f"{base or f'http://127.0.0.1:{self.status_port}'}/s/{token}", base
+
+    def share(self, slug, wd, body):
+        card = body.get("card")
+        if card not in [c["key"] for c in (self.boards.get(slug) or {}).get("cards", [])]:
+            raise Refused("this card is not on the board now")
+        if not self.status_port:
+            raise Refused("the port of the status pages was taken at the start; set AIWF_STATUS_PORT to a free one and start this program again")
+        url, base = self.address(self.links.add(slug, card))
+        return {"url": url, "public": bool(base)}
+
+    def unshare(self, slug, wd, body):
+        self.links.end(slug, body.get("card"))
+
+    def follow_cards(self, slug):
+        """Read the whole board: for the status pages, and to attach their links."""
+        b = self.plane(slug)
+        if not b:
+            return
+        pr, cols = profile(slug), b.columns()
+        names = {v: k for k, v in cols.items()}
+        items = {x["identifier"]: x for x in b.listing(b.path("work-items/"))}
+        cards = {k: names.get(x["state_id"], "Unknown") for k, x in items.items()}
+        self.links.seen(slug, pr.get("display", slug), list(cols), cards, pr.get("merge") == "person")
+        if self.status_port and sp.setting(ENV, STATUS_URL):
+            self.links.start_attaching()
+            for key, x in items.items():
+                new = str(x.get("created_at") or "") >= self.links.since and x["name"] != pb.SAMPLE
+                if cards[key] in SHOWN or cards[key] == "Backlog" and new:
+                    self.attach(slug, b, x)
+
+    def attach(self, slug, b, x):
+        """Put the live link on the card, once per public address."""
+        link = self.links.find(slug, x["identifier"])[1]
+        if link and link["closed"]:
+            return
+        token = self.links.add(slug, x["identifier"])
+        url, base = self.address(token)
+        if self.links.links[token]["posted"] == base:
+            return
+        if not any(url in (c.get("comment_html") or "") for c in b.comments(x["id"])):  # an earlier try may have got through
+            b.add_comment(x["id"], f"{LIVE_LINK} {url}", link=url)
+        self.links.posted(token, base)
+
+    def loop_cards(self):
+        while True:
+            for slug in projects():
+                try:
+                    self.follow_cards(slug)
+                except (Exception, SystemExit):  # Plane did not answer: the pages keep the last board and say how old it is
+                    pass
+            time.sleep(CARDS_EVERY)
 
     # --- background: watchers and board reads ---
     def loop(self):
@@ -439,7 +534,7 @@ class Control:
     # --- actions ---
     def act(self, name, body):
         fn = {"start": self.start, "resume": self.resume, "stop": self.stop, "stop-agent": self.stop_agent, "auto": self.set_auto,
-              "check": self.check_now, "model": self.set_model, "preview": self.preview, "onboard": self.onboard,
+              "check": self.check_now, "share": self.share, "unshare": self.unshare, "model": self.set_model, "preview": self.preview, "onboard": self.onboard,
               "open": self.open_other, "close": self.close_other, "forget": self.forget, "type": self.type, "fit": self.fit, "end": self.end}.get(name)
         if not fn:
             raise Refused("unknown action")
@@ -883,6 +978,14 @@ def main(argv=None):
         server = Server(("127.0.0.1", a.port), handler(control, a.port, key))
     except OSError as e:
         sys.exit(f"port {a.port}: {e.strerror}. Already running? See --link, or use --port")
+    status_port = int(os.environ.get("AIWF_STATUS_PORT") or a.port + 100)
+    try:
+        pages = Server(("127.0.0.1", status_port), status_page.handler(control.links))
+        control.status_port = status_port
+        threading.Thread(target=pages.serve_forever, daemon=True).start()
+    except (OSError, OverflowError) as e:
+        control.note("", f"status links are off, port {status_port}: {e}")
+    threading.Thread(target=control.loop_cards, daemon=True).start()
     threading.Thread(target=control.loop, daemon=True).start()
     threading.Thread(target=control.loop_merges, daemon=True).start()
     link_file.parent.mkdir(parents=True, exist_ok=True)

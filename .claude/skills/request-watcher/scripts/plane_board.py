@@ -218,8 +218,11 @@ class Board:
     def set_column(self, card_id, state_id):
         self.api("PATCH", self.path(f"work-items/{card_id}/"), body={"state_id": state_id})
 
-    def add_comment(self, card_id, text):
+    def add_comment(self, card_id, text, link=""):
         body = html.escape(f"{AGENT} {text.strip()}").replace("\n", "<br>")
+        if link:
+            shown = html.escape(link)
+            body = body.replace(shown, f'<a href="{shown}">{shown}</a>')
         self.api("POST", self.path(f"work-items/{card_id}/comments/"), body={"comment_html": f"<p>{body}</p>"})
 
     def url(self, identifier):

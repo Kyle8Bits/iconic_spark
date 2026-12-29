@@ -48,10 +48,8 @@ class TestDashboard(PlaneCase):
         (self.conf / "credentials").write_text(f"PLANE_API_TOKEN={TOKEN}\n" + "".join(
             f"AIWF_{k}=x\n" for k in ("LITELLM_URL", "LITELLM_KEY", "OPUS_MODEL", "SONNET_MODEL")))
         self.env.update(PATH=f"{bin_dir}:{self.env['PATH']}", AIWF_PROFILES=str(self.profiles),
-                        AIWF_DASHBOARD_ENV=str(self.tmp / ".env"), AIWF_TELEGRAM_API=self.telegram().url)
-        with socket.socket() as s:
-            s.bind(("127.0.0.1", 0))
-            self.port = s.getsockname()[1]
+                        AIWF_DASHBOARD_ENV=str(self.tmp / ".env"), AIWF_STATUS_PORT=str(self.free_port()), AIWF_CARDS_EVERY="2", AIWF_TELEGRAM_API=self.telegram().url)
+        self.port = self.free_port()
         out = open(self.tmp / "dashboard.log", "w")
         self.addCleanup(out.close)
         proc = subprocess.Popen([PY, str(REPO / "scripts/dashboard.py"), "--port", str(self.port)], env=self.env,
@@ -65,6 +63,12 @@ class TestDashboard(PlaneCase):
             self.fail(f"{e}\n{(self.tmp / 'dashboard.log').read_text()}")
         self.cookie = self.open_link()
         self.wait_for(lambda: self.get("state")[0] == 200, what="the page to open")
+
+    @staticmethod
+    def free_port():
+        with socket.socket() as s:
+            s.bind(("127.0.0.1", 0))
+            return s.getsockname()[1]
 
     def telegram(self):
         self.taps, self.api = [], FakeAPI()
@@ -366,6 +370,40 @@ class TestDashboard(PlaneCase):
         self.wait_for(lambda: "WID-1" in self.get("screen/gadget")[1]["text"], 30, "the prompt")
         self.wait_for(lambda: [c["column"] for c in (self.project()["board"] or {}).get("cards", [])] == ["In Queue"], 30, "the board")
         self.assertNotIn(TOKEN, json.dumps(self.get("state")[1]))
+
+        # a live link: read-only, on its own port, without a sign-in
+        self.assertEqual(self.post("share", {"slug": "gadget", "card": "WID-99"})[0], 409)
+        code, link = self.post("share", {"slug": "gadget", "card": "WID-1"})
+        self.assertEqual((code, link["public"]), (200, False), link)
+        read = lambda: urllib.request.urlopen(link["url"] + "/live", timeout=10).read().decode()
+        self.wait_for(lambda: "In Queue" in read(), 40, "the board on the page")
+        self.assertIn("plane-watch", read(), "the live screen")
+        self.assertNotIn(str(self.home), read())
+        self.assertIn("script-src 'sha256-", urllib.request.urlopen(link["url"], timeout=10).headers["Content-Security-Policy"])
+        port = self.env["AIWF_STATUS_PORT"]
+        for path in ("/", "/api/state", "/s/" + "x" * 32):
+            self.assertEqual(self.request_code(f"http://127.0.0.1:{port}{path}"), 404)
+        self.assertEqual(self.request_code(f"http://127.0.0.1:{port}/api/stop", b"{}"), 501, "nothing can be sent to it")
+        self.assertEqual(self.plane.comments.get("i1", []), [], "no link on the card before there is a public address")
+
+        # with a public address the card gets its link, once
+        (self.tmp / ".env").write_text("AIWF_STATUS_URL=https://status.example/\n")
+        self.plane.add(2, "Escalation")
+        self.plane.comments["i2"] = [{"created_at": "2026-12-01", "comment_html": "<p>[agent] Which colour?</p>"}]
+        url = "https://status.example/s/" + link["url"].rpartition("/")[2]
+        self.wait_for(lambda: self.plane.comments.get("i1") and len(self.plane.comments["i2"]) > 1, 40, "the links on the cards")
+        self.assertIn(f'<a href="{url}">', self.plane.comments["i1"][0]["comment_html"])
+        time.sleep(5)  # two more rounds
+        self.assertEqual((len(self.plane.comments["i1"]), len(self.plane.comments["i2"])), (1, 2))
+        self.assertEqual(self.post("unshare", {"slug": "gadget", "card": "WID-1"})[0], 200)
+        self.assertEqual(self.request_code(link["url"]), 404)
+
+    def request_code(self, url, data=None):
+        try:
+            return urllib.request.urlopen(url, data, timeout=10).status
+        except urllib.error.HTTPError as e:
+            e.close()
+            return e.code
 
 
 if __name__ == "__main__":
