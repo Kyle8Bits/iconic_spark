@@ -102,6 +102,10 @@ class TestDashboard(PlaneCase):
         return self.request(urllib.request.Request(f"http://127.0.0.1:{self.port}/api/{action}", method="POST",
                             data=json.dumps(body).encode(), headers={"Cookie": self.cookie, **({"X-AIWF": "1"} if headers is None else headers)}))
 
+    def shell_ready(self, name):
+        """A new shell first runs its start-up files; until then another program is in the pane."""
+        self.wait_for(lambda: {s["name"]: s["state"] for s in self.get("state")[1]["sessions"]}.get(name) == "shell", what=f"the shell of {name}")
+
     def project(self):
         return self.get("state")[1]["projects"][0]
 
@@ -115,6 +119,7 @@ class TestDashboard(PlaneCase):
         wd.mkdir()
         (self.conf / "sessions.conf").write_text(f"wid|{wd}|claude {{resume}}\n")
         self.new_session("private")
+        self.shell_ready("private")
         state = self.get("state")[1]
         self.assertEqual({s["name"]: (s["state"], s["project"]) for s in state["sessions"]}, {"private": ("shell", False), "wid": ("off", True)})
         self.assertEqual(self.post("auto", {"slug": "wid", "on": True})[0], 409, "nobody there to take a card")
@@ -212,7 +217,7 @@ class TestDashboard(PlaneCase):
         self.new_session("side", cwd=folder)
         self.new_session("side-2")  # a name that starts the same must not be hit instead
         find = lambda: {s["name"]: s for s in self.get("state")[1]["sessions"]}["side"]
-        self.assertEqual(find()["state"], "shell")
+        self.shell_ready("side")
         self.assertEqual(self.post("type", {"name": "side", "text": "echo typed-$((40+2))", "key": "Enter"})[0], 200)
         self.wait_for(lambda: "typed-42" in self.get("screen/side")[1]["text"], what="the typed command")
         self.assertEqual(self.post("type", {"name": "side", "text": "echo http://127.0.0.1:1/?key=Secret-1_x", "key": "Enter"})[0], 200)

@@ -24,7 +24,7 @@ MEANING = {
     "In Progress": "Being built", "PR": "Pull request open", "UAT": "On the test site, waiting for approval"}
 FINAL = {"Escalation": "This ticket needs Techlead escalation", "Done": "This ticket is done and merged", "Cancel": "This ticket was cancelled"}
 
-SECRET = re.compile(r"""\bsk-[\w-]{16,}|\bxox[abprs]-[\w-]{10,}|\bgh[a-z]_\w{20,}|\bgithub_pat_\w{20,}|\bAKIA[0-9A-Z]{16}\b|\b\d{8,10}:AA[\w-]{30,}
+KEYLIKE = re.compile(r"""\bsk-[\w-]{16,}|\bxox[abprs]-[\w-]{10,}|\bgh[a-z]_\w{20,}|\bgithub_pat_\w{20,}|\bAKIA[0-9A-Z]{16}\b|\b\d{8,10}:AA[\w-]{30,}
 |\bplane_api_\w+|\beyJ[\w-]{10,}\.[\w.-]+|(?<=://)[^\s/:@]*:[^\s/@]+(?=@)|-----BEGIN[ A-Z]*PRIVATE\ KEY-----[\s\S]*?(?:-----END[ A-Z]*-----|\Z)
 |(?i:(?<=bearer\ )[\w.~+/-]{12,}=*)""", re.X)
 NAMED = re.compile(r"""(?i)([\w-]*(?:password|passwd|secret|token|api_?key|access_?key|private_?key)["']?\s*[:=]\s*["']?)([^\s"'<>{}()]{6,})""")
@@ -34,7 +34,7 @@ def hide(text, known=()):
     """Text without the secrets this machine knows and without what looks like one."""
     for value in sorted(known, key=len, reverse=True):
         text = text.replace(value, "(hidden)")
-    return NAMED.sub(r"\1(hidden)", SECRET.sub("(hidden)", text))
+    return NAMED.sub(r"\1(hidden)", KEYLIKE.sub("(hidden)", text))
 
 
 STYLE = """<style>:root{--bg:#fff;--card:#f5f5eb;--line:#d2d2c8;--text:#14140f;--soft:#66665c;color-scheme:light dark}
